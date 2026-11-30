@@ -7,7 +7,7 @@ function report(state,kind,message){return freeze({...state,feedback:{kind,messa
 export function createPoisonState({words=[],poisonCount=1,round=1,random=Math.random,antidote=null}={}){
   if(!Array.isArray(words)||words.length<2||words.length>16||![1,2].includes(poisonCount)||words.length<=poisonCount)throw new TypeError('Choose 2–16 cards, 1–2 poisons and at least one safe word');
   const ids=new Set(),terms=new Set(),snapshot=words.map(item=>{
-    const id=text(item?.id),word=text(item?.word);if(!id||ids.has(id)||!/^\p{Script=Han}{1,12}$/u.test(word)||terms.has(word))throw new TypeError('Distinct valid words and IDs are required');
+    const id=text(item?.id),word=text(item?.word);if(!id||ids.has(id)||!/^\p{Script=Han}{1,12}。?$/u.test(word)||terms.has(word))throw new TypeError('Distinct valid words and IDs are required');
     ids.add(id);terms.add(word);return {id,word,pinyin:text(item.pinyin)};
   });
   if(typeof random!=='function'||!Number.isInteger(round)||round<1)throw new TypeError('Invalid round or random source');

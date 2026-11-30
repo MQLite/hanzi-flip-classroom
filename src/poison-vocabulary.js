@@ -76,7 +76,13 @@ export function getPoisonChallengePool(selection, questions = []) {
       ['不去', '商店'], ['不去', '学校'], ['不去', '车站'], ['不去', '公园'], ['不去', '超市'],
     ].filter(([action, place]) => pinyin.has(action) && pinyin.has(place))
       .map(([action, place]) => [action + place, `${pinyin.get(action)} ${pinyin.get(place)}`]);
-    return {...pool, words:paradiseCards(lesson, entries), readingWords:paradiseCards(lesson, phrases)};
+    const sentences = phrases.map(([phrase, reading]) => [`我${phrase}。`, `Wǒ ${reading}.`]);
+    return {
+      ...pool,
+      words:paradiseCards(lesson, entries),
+      readingWords:paradiseCards(lesson, phrases),
+      reviewWords:paradiseCards(lesson, sentences),
+    };
   }
   const scoped = source === 'personal' ? questions.filter(question => !question.textbook && question.grade === grade)
     : filterCurriculum(questions, {textbook, stage, lesson, scope:'lesson'});

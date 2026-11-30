@@ -64,7 +64,7 @@ describe('witch poison round rules',()=>{
   });
 });
 describe('poison lesson vocabulary',()=>{
-  it('uses lesson words and combines them into phrases for round two of Paradise 2A lesson 5',()=>{
+  it('progresses from words to phrases to simple sentences in Paradise 2A lesson 5',()=>{
     const pool=getPoisonChallengePool({source:'paradise',stage:'2A',lesson:5,grade:2},PARADISE_QUESTIONS);
     expect(pool.words.map(({word})=>word)).toEqual(['去','学校','不','公园','超市','邮局','车站','商店','图书馆','不去']);
     expect(pool.words.find(({word})=>word==='不去')?.pinyin).toBe('bú qù');
@@ -73,9 +73,14 @@ describe('poison lesson vocabulary',()=>{
     ]);
     expect(pool.readingWords.find(({word})=>word==='去邮局')?.pinyin).toBe('qù yóu jú');
     expect(pool.readingWords.find(({word})=>word==='不去商店')?.pinyin).toBe('bú qù shāng diàn');
-    expect(pool.reviewWords).toBeUndefined();
+    expect(pool.reviewWords.map(({word})=>word)).toEqual([
+      '我去学校。','我去邮局。','我去公园。','我去超市。','我去图书馆。',
+      '我不去商店。','我不去学校。','我不去车站。','我不去公园。','我不去超市。',
+    ]);
+    expect(pool.reviewWords.find(({word})=>word==='我不去商店。')?.pinyin).toBe('Wǒ bú qù shāng diàn.');
     expect(()=>createPoisonState({words:pool.words})).not.toThrow();
     expect(()=>createPoisonState({words:pool.readingWords})).not.toThrow();
+    expect(()=>createPoisonState({words:pool.reviewWords})).not.toThrow();
   });
   it('keeps a lone Read Aloud word and adds one same-lesson word to make hiding possible',()=>{
     const selection={source:'paradise',stage:'2A',lesson:2,grade:1};
