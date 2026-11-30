@@ -69,9 +69,14 @@ export function getPoisonChallengePool(selection, questions = []) {
   const textbook = textbookForSource(source);
   const course = source === 'personal' ? null : coursesForTextbook(textbook).find(item => item.stage === stage && item.lesson === lesson);
   if (source === 'paradise' && stage === '2A' && lesson === 5 && course?.vocabulary) {
-    const entries = course.vocabulary.map(({word, pinyin}) => [word, pinyin]);
-    const words = paradiseCards(lesson, [...entries, ['不去', 'bú qù']]);
-    return {...pool, words};
+    const entries = [...course.vocabulary.map(({word, pinyin}) => [word, pinyin]), ['不去', 'bú qù']];
+    const pinyin = new Map(entries);
+    const phrases = [
+      ['去', '学校'], ['去', '邮局'], ['去', '公园'], ['去', '超市'], ['去', '图书馆'],
+      ['不去', '商店'], ['不去', '学校'], ['不去', '车站'], ['不去', '公园'], ['不去', '超市'],
+    ].filter(([action, place]) => pinyin.has(action) && pinyin.has(place))
+      .map(([action, place]) => [action + place, `${pinyin.get(action)} ${pinyin.get(place)}`]);
+    return {...pool, words:paradiseCards(lesson, entries), readingWords:paradiseCards(lesson, phrases)};
   }
   const scoped = source === 'personal' ? questions.filter(question => !question.textbook && question.grade === grade)
     : filterCurriculum(questions, {textbook, stage, lesson, scope:'lesson'});

@@ -64,13 +64,18 @@ describe('witch poison round rules',()=>{
   });
 });
 describe('poison lesson vocabulary',()=>{
-  it('uses complete venue words and the go/do-not-go contrast for Paradise 2A lesson 5',()=>{
+  it('uses lesson words and combines them into phrases for round two of Paradise 2A lesson 5',()=>{
     const pool=getPoisonChallengePool({source:'paradise',stage:'2A',lesson:5,grade:2},PARADISE_QUESTIONS);
     expect(pool.words.map(({word})=>word)).toEqual(['去','学校','不','公园','超市','邮局','车站','商店','图书馆','不去']);
     expect(pool.words.find(({word})=>word==='不去')?.pinyin).toBe('bú qù');
-    expect(pool.readingWords).toBeUndefined();
+    expect(pool.readingWords.map(({word})=>word)).toEqual([
+      '去学校','去邮局','去公园','去超市','去图书馆','不去商店','不去学校','不去车站','不去公园','不去超市',
+    ]);
+    expect(pool.readingWords.find(({word})=>word==='去邮局')?.pinyin).toBe('qù yóu jú');
+    expect(pool.readingWords.find(({word})=>word==='不去商店')?.pinyin).toBe('bú qù shāng diàn');
     expect(pool.reviewWords).toBeUndefined();
     expect(()=>createPoisonState({words:pool.words})).not.toThrow();
+    expect(()=>createPoisonState({words:pool.readingWords})).not.toThrow();
   });
   it('keeps a lone Read Aloud word and adds one same-lesson word to make hiding possible',()=>{
     const selection={source:'paradise',stage:'2A',lesson:2,grade:1};
