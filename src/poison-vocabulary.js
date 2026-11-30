@@ -68,6 +68,11 @@ export function getPoisonChallengePool(selection, questions = []) {
   }
   const textbook = textbookForSource(source);
   const course = source === 'personal' ? null : coursesForTextbook(textbook).find(item => item.stage === stage && item.lesson === lesson);
+  if (source === 'paradise' && stage === '2A' && lesson === 5 && course?.vocabulary) {
+    const entries = course.vocabulary.map(({word, pinyin}) => [word, pinyin]);
+    const words = paradiseCards(lesson, [...entries, ['不去', 'bú qù']]);
+    return {...pool, words};
+  }
   const scoped = source === 'personal' ? questions.filter(question => !question.textbook && question.grade === grade)
     : filterCurriculum(questions, {textbook, stage, lesson, scope:'lesson'});
   const characters = new Set(course?.characters ?? scoped.map(question => question.character));

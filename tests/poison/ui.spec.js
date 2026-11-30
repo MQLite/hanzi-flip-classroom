@@ -71,6 +71,31 @@ test('Paradise 2A lesson 3 uses the two lesson lists and the ten-word review', a
   await expect(page.getByRole('dialog',{name:'女巫被打败了！'})).toBeVisible();
 });
 
+test('Paradise 2A lesson 5 uses complete location words in all three rounds', async ({page}) => {
+  await page.goto('/?mode=poison&source=paradise&stage=2A&lesson=5');
+  const words = ['去','学校','不','公园','超市','邮局','车站','商店','图书馆','不去'];
+  const host = page.locator('#witch-poison');
+  await expect(host.locator('[data-poison-choice][aria-pressed=true] .poison-term')).toHaveText(words);
+  await prepare(page);
+  for (let round = 1; round <= 3; round++) {
+    await expect(host).toHaveAttribute('data-round', String(round));
+    if (round > 1) await host.locator('#poison-begin-hide').click();
+    const cards = host.locator('[data-poison-card]');
+    expect((await cards.locator('.poison-term').allTextContents()).sort()).toEqual([...words].sort());
+    if (round === 1) {
+      await page.locator('#pinyin').check();
+      const card = cards.filter({has:page.getByText('不去',{exact:true})});
+      await expect(card.locator('.poison-pinyin')).toHaveText('bú qù');
+    }
+    const [poison] = await hide(page);
+    expect((await cards.locator('.poison-term').allTextContents()).sort()).toEqual([...words].sort());
+    await host.locator(`[data-poison-card="${poison}"]`).click();
+    await host.locator('#poison-antidote-skip').click();
+    await host.locator('#poison-continue').click();
+  }
+  await expect(page.getByRole('dialog',{name:'女巫被打败了！'})).toBeVisible();
+});
+
 test('Paradise 2A lesson 4 keeps all complete date cards selected and displays them in the intended rounds', async ({page}) => {
   await page.goto('/?mode=poison&source=paradise&stage=2A&lesson=4');
   const keyWords = ['今天','昨天','明天','星期'];

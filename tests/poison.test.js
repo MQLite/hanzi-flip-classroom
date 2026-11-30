@@ -64,6 +64,14 @@ describe('witch poison round rules',()=>{
   });
 });
 describe('poison lesson vocabulary',()=>{
+  it('uses complete venue words and the go/do-not-go contrast for Paradise 2A lesson 5',()=>{
+    const pool=getPoisonChallengePool({source:'paradise',stage:'2A',lesson:5,grade:2},PARADISE_QUESTIONS);
+    expect(pool.words.map(({word})=>word)).toEqual(['去','学校','不','公园','超市','邮局','车站','商店','图书馆','不去']);
+    expect(pool.words.find(({word})=>word==='不去')?.pinyin).toBe('bú qù');
+    expect(pool.readingWords).toBeUndefined();
+    expect(pool.reviewWords).toBeUndefined();
+    expect(()=>createPoisonState({words:pool.words})).not.toThrow();
+  });
   it('keeps a lone Read Aloud word and adds one same-lesson word to make hiding possible',()=>{
     const selection={source:'paradise',stage:'2A',lesson:2,grade:1};
     const pool=getPoisonChallengePool(selection,PARADISE_QUESTIONS);
