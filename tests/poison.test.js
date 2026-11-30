@@ -2,7 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {createPoisonState,beginPoisonHiding,togglePoisonWord,sealPoison,beginPoisonReading,selectPoisonCard,cancelPoisonCard,revealPoisonCard,coverPoisonSecrets,nextPoisonRound,beginPoisonAntidote,finishPoisonAntidote} from '../src/poison-core.js';
 import {getPoisonChallengePool,getPoisonPool} from '../src/poison-vocabulary.js';
 import {readPoisonCard,skipPoisonAntidote} from '../src/poison-core.js';
-import {PARADISE_QUESTIONS,ZHONGWEN_QUESTIONS} from '../src/curriculum.js';
+import {PARADISE_COURSES,PARADISE_QUESTIONS,ZHONGWEN_QUESTIONS} from '../src/curriculum.js';
+import {getSudokuCandidates} from '../src/sudoku-vocabulary.js';
 const words=()=>['苹果','香蕉','西瓜','牛奶','面包','饺子'].map((word,i)=>({id:`w${i}`,word,pinyin:'test'}));
 const fresh=(extra={})=>createPoisonState({words:words(),poisonCount:2,random:()=>.5,...extra});
 function reading(state=fresh(),poisons=['w0','w1']){state=beginPoisonHiding(state);for(const id of poisons)state=togglePoisonWord(state,id);return beginPoisonReading(sealPoison(state));}
@@ -64,6 +65,24 @@ describe('witch poison round rules',()=>{
   });
 });
 describe('poison lesson vocabulary',()=>{
+  it('uses the intact textbook entries in every standard Hanyu Paradise lesson',()=>{
+    const covered=new Set();
+    for(const {stage,lesson,vocabulary} of PARADISE_COURSES){
+      if(stage==='2A'&&[3,4,5].includes(lesson))continue;
+      const selection={source:'paradise',stage,lesson};
+      const pool=getPoisonChallengePool(selection,PARADISE_QUESTIONS);
+      expect(pool.words.map(({word,pinyin})=>({word,pinyin})),`${stage} 第${lesson}课`).toEqual(
+        vocabulary.map(({word,pinyin})=>({word,pinyin})));
+      expect(()=>createPoisonState({words:pool.words})).not.toThrow();
+      const reading=getSudokuCandidates(selection,PARADISE_QUESTIONS).words
+        .filter(item=>item.source.section?.includes('读一读'));
+      const allowed=new Set([...vocabulary,...reading].map(item=>item.word));
+      expect(pool.readingWords.every(item=>allowed.has(item.word))).toBe(true);
+      if(pool.readingWords.length)expect(()=>createPoisonState({words:pool.readingWords})).not.toThrow();
+      covered.add(stage);
+    }
+    expect([...covered]).toEqual(['1A','1B','2A','2B','3A','3B']);
+  });
   it('progresses from words to phrases to simple sentences in Paradise 2A lesson 5',()=>{
     const pool=getPoisonChallengePool({source:'paradise',stage:'2A',lesson:5,grade:2},PARADISE_QUESTIONS);
     expect(pool.words.map(({word})=>word)).toEqual(['去','学校','不','公园','超市','邮局','车站','商店','图书馆','不去']);
@@ -82,11 +101,10 @@ describe('poison lesson vocabulary',()=>{
     expect(()=>createPoisonState({words:pool.readingWords})).not.toThrow();
     expect(()=>createPoisonState({words:pool.reviewWords})).not.toThrow();
   });
-  it('keeps a lone Read Aloud word and adds one same-lesson word to make hiding possible',()=>{
+  it('keeps the explicitly listed Read Aloud entries in Paradise 2A lesson 2',()=>{
     const selection={source:'paradise',stage:'2A',lesson:2,grade:1};
     const pool=getPoisonChallengePool(selection,PARADISE_QUESTIONS);
-    expect(pool.readingWords).toHaveLength(2);
-    expect(pool.readingWords[0].word).toBe('逛一逛');
+    expect(pool.readingWords.map(item=>item.word)).toEqual(['看','在','长','逛一逛']);
     expect(()=>createPoisonState({words:pool.readingWords})).not.toThrow();
   });
   it('supports small lessons and preserves lesson boundaries and bank data',()=>{

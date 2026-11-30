@@ -26,7 +26,12 @@ test('hidden pages cover secret selection and native keyboard cards give immedia
   await prepare(page);await page.locator('[data-poison-card]').first().focus();await page.keyboard.press('Enter');await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});await expect(page.locator('#witch-poison')).toHaveAttribute('data-phase','cover');await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,value:false}));await page.locator('#poison-begin-hide').click();await page.locator('#poison-seal').click();await page.locator('#poison-read').click();await page.locator('[data-poison-card]').first().focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#witch-poison')).toHaveAttribute('data-phase','read');await page.keyboard.press('Enter');await expect(page.locator('#witch-poison')).toHaveAttribute('data-phase','complete');
 });
 test('long words fit mobile/projector and empty data keeps management accessible',async({page})=>{
-  await page.setViewportSize({width:1280,height:720});await page.getByLabel('学习阶段',{exact:true}).selectOption('3A');await page.getByLabel('选择课次').selectOption('4');await prepare(page);await hide(page);const cards=await page.locator('[data-poison-card] .poison-term').allTextContents();expect(cards.every(card=>[...card].length===1)).toBe(true);await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.addInitScript(()=>localStorage.setItem('hanzi-flip.question-bank',JSON.stringify({schemaVersion:1,questions:[]})));await page.reload();await expect(page.locator('#poison-start')).toBeDisabled();await page.locator('#open-bank').click();await expect(page.getByRole('dialog',{name:'题库管理',exact:true})).toBeVisible();
+  await page.setViewportSize({width:1280,height:720});await page.getByLabel('学习阶段',{exact:true}).selectOption('3A');await page.getByLabel('选择课次').selectOption('4');await prepare(page);await hide(page);
+  const longWord=page.locator('[data-poison-card] .poison-term').filter({hasText:/^玩儿电子游戏$/});
+  await expect(longWord).toBeVisible();
+  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect(longWord).toBeVisible();
+  await page.addInitScript(()=>localStorage.setItem('hanzi-flip.question-bank',JSON.stringify({schemaVersion:1,questions:[]})));await page.reload();await expect(page.locator('#poison-start')).toBeDisabled();await page.locator('#open-bank').click();await expect(page.getByRole('dialog',{name:'题库管理',exact:true})).toBeVisible();
 });
 test('touchscreen can hide poison, receive immediate effect and skip the antidote',async({browser,baseURL})=>{
   const context=await browser.newContext({baseURL,viewport:{width:390,height:844},hasTouch:true,isMobile:true}),page=await context.newPage();await page.goto('/?mode=poison');await page.locator('#poison-start').tap();await page.locator('#poison-begin-hide').tap();const id=await page.locator('[data-poison-card]').first().getAttribute('data-poison-card');await page.locator(`[data-poison-card="${id}"]`).tap();await page.locator('#poison-seal').tap();await page.locator('#poison-read').tap();await page.locator(`[data-poison-card="${id}"]`).tap();await expect(page.locator('#poison-antidote-prompt')).toBeVisible();await page.locator('#poison-antidote-skip').tap();await expect(page.locator('#poison-next')).toBeVisible();await context.close();
@@ -35,7 +40,33 @@ test('normal motion gives smoke, frog transformation and a clear antidote questi
   await page.emulateMedia({reducedMotion:'no-preference'});await prepare(page);const [id]=await hide(page);await page.locator(`[data-poison-card="${id}"]`).click();await expect(page.locator('#poison-antidote-prompt')).toBeVisible();expect(await page.locator('#poison-magic').evaluate(n=>n.getAnimations({subtree:true}).length)).toBeGreaterThan(0);await expect.poll(()=>page.locator('.poison-frog').evaluate(n=>Number(getComputedStyle(n).opacity))).toBe(1);
 });
 test('setup retains minimum-safe and sixteen-card limits',async({page})=>{
-  const chosen=await page.locator('[data-poison-choice][aria-pressed="true"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.poisonChoice));for(const id of chosen)await page.locator(`[data-poison-choice="${id}"]`).click();await page.locator('[data-poison-choice][aria-pressed="false"]').first().click();await expect(page.locator('#poison-start')).toBeDisabled();await page.locator('[data-poison-choice][aria-pressed="false"]').first().click();await expect(page.locator('#poison-start')).toBeEnabled();await page.getByLabel('学习阶段',{exact:true}).selectOption('3A');await page.getByLabel('选择课次').selectOption('4');for(let i=0;i<5;i++)await page.locator('[data-poison-choice][aria-pressed="false"]').first().click();await expect(page.locator('[data-poison-choice][aria-pressed="true"]')).toHaveCount(16);await expect(page.locator('#toast')).toContainText('最多16张');
+  const chosen=await page.locator('[data-poison-choice][aria-pressed="true"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.poisonChoice));for(const id of chosen)await page.locator(`[data-poison-choice="${id}"]`).click();await page.locator('[data-poison-choice][aria-pressed="false"]').first().click();await expect(page.locator('#poison-start')).toBeDisabled();await page.locator('[data-poison-choice][aria-pressed="false"]').first().click();await expect(page.locator('#poison-start')).toBeEnabled();
+  await page.goto('/?mode=poison&source=zhongwen&stage=5&lesson=1');
+  for(let i=0;i<5;i++)await page.locator('[data-poison-choice][aria-pressed="false"]').first().click();
+  await expect(page.locator('[data-poison-choice][aria-pressed="true"]')).toHaveCount(16);await expect(page.locator('#toast')).toContainText('最多16张');
+});
+
+test('Paradise 1A lesson 2 keeps 什么 on one card from setup through all three rounds', async ({page}) => {
+  await page.goto('/?mode=poison&source=paradise&stage=1A&lesson=2');
+  const words=['欢迎','叫','什么','她','他','我','谢谢'];
+  const host=page.locator('#witch-poison');
+  await expect(host.locator('[data-poison-choice] .poison-term')).toHaveText(words);
+  await page.locator('#pinyin').check();
+  await prepare(page);
+  for(let round=1;round<=3;round++){
+    await expect(host).toHaveAttribute('data-round',String(round));
+    if(round>1)await host.locator('#poison-begin-hide').click();
+    const cards=host.locator('[data-poison-card]');
+    const what=cards.filter({has:page.getByText('什么',{exact:true})});
+    expect((await cards.locator('.poison-term').allTextContents()).sort()).toEqual([...words].sort());
+    await expect(what.locator('.poison-pinyin')).toHaveText('shén me');
+    const [poison]=await hide(page);
+    expect((await cards.locator('.poison-term').allTextContents()).sort()).toEqual([...words].sort());
+    await host.locator(`[data-poison-card="${poison}"]`).click();
+    await host.locator('#poison-antidote-skip').click();
+    await host.locator('#poison-continue').click();
+  }
+  await expect(page.getByRole('dialog',{name:'女巫被打败了！'})).toBeVisible();
 });
 
 test('Paradise 2A lesson 3 uses the two lesson lists and the ten-word review', async ({page}) => {

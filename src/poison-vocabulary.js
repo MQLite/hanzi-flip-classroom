@@ -35,7 +35,7 @@ const PARADISE_CALENDAR_REVIEW_DATES = [
   ['四月二十号', 'sì yuè èr shí hào'], ['七月三十号', 'qī yuè sān shí hào'],
   ['十月十号', 'shí yuè shí hào'],
 ];
-const paradiseCards = (lesson, entries) => entries.map(([word, pinyin]) => ({id:`poison/paradise/2A/${lesson}/${word}`, word, pinyin}));
+const paradiseCards = ({stage, lesson}, entries) => entries.map(([word, pinyin]) => ({id:`poison/paradise/${stage}/${lesson}/${word}`, word, pinyin}));
 
 // Share the existing verified single-lesson pool; this game has no nine-word minimum.
 export function getPoisonPool(selection,questions=[]){
@@ -48,22 +48,22 @@ export function getPoisonChallengePool(selection, questions = []) {
   const pool = getPoisonPool(selection, questions);
   const {source, stage, lesson, grade} = selection;
   if (source === 'paradise' && stage === '2A' && lesson === 3) {
-    const words = paradiseCards(lesson, PARADISE_TIME_WORDS);
-    const readingWords = paradiseCards(lesson, PARADISE_TIME_READING);
+    const words = paradiseCards(selection, PARADISE_TIME_WORDS);
+    const readingWords = paradiseCards(selection, PARADISE_TIME_READING);
     const reviewWords = [...words, ...readingWords].filter(card => PARADISE_TIME_REVIEW.has(card.word));
     return {...pool, words, readingWords, reviewWords};
   }
   if (source === 'paradise' && stage === '2A' && lesson === 4) {
-    const core = paradiseCards(lesson, PARADISE_CALENDAR_CORE);
-    const dialogue = paradiseCards(lesson, PARADISE_CALENDAR_DIALOGUE);
-    const reading = paradiseCards(lesson, PARADISE_CALENDAR_READING);
+    const core = paradiseCards(selection, PARADISE_CALENDAR_CORE);
+    const dialogue = paradiseCards(selection, PARADISE_CALENDAR_DIALOGUE);
+    const reading = paradiseCards(selection, PARADISE_CALENDAR_READING);
     const review = [...dialogue, ...reading].filter(card => PARADISE_CALENDAR_REVIEW.has(card.word));
     return {
       ...pool,
-      words:[...core, ...dialogue, ...paradiseCards(lesson, PARADISE_CALENDAR_DIALOGUE_DATES)],
+      words:[...core, ...dialogue, ...paradiseCards(selection, PARADISE_CALENDAR_DIALOGUE_DATES)],
       defaultSelectionLimit:16,
       readingWords:[...core, ...reading],
-      reviewWords:[...core, ...review, ...paradiseCards(lesson, PARADISE_CALENDAR_REVIEW_DATES)],
+      reviewWords:[...core, ...review, ...paradiseCards(selection, PARADISE_CALENDAR_REVIEW_DATES)],
     };
   }
   const textbook = textbookForSource(source);
@@ -79,10 +79,21 @@ export function getPoisonChallengePool(selection, questions = []) {
     const sentences = phrases.map(([phrase, reading]) => [`我${phrase}。`, `Wǒ ${reading}.`]);
     return {
       ...pool,
-      words:paradiseCards(lesson, entries),
-      readingWords:paradiseCards(lesson, phrases),
-      reviewWords:paradiseCards(lesson, sentences),
+      words:paradiseCards(selection, entries),
+      readingWords:paradiseCards(selection, phrases),
+      reviewWords:paradiseCards(selection, sentences),
     };
+  }
+  if (source === 'paradise' && course?.vocabulary) {
+    const words = paradiseCards(selection, course.vocabulary.map(({word, pinyin}) => [word, pinyin]));
+    const reading = getSudokuCandidates(selection, questions).words
+      .filter(item => item.source.section?.includes('读一读')).slice(0, 12);
+    if (reading.length === 1) {
+      const extra = words.find(item => item.word !== reading[0].word);
+      if (extra) reading.push(extra);
+    }
+    const readingWords = paradiseCards(selection, reading.map(({word, pinyin}) => [word, pinyin]));
+    return {...pool, words, readingWords};
   }
   const scoped = source === 'personal' ? questions.filter(question => !question.textbook && question.grade === grade)
     : filterCurriculum(questions, {textbook, stage, lesson, scope:'lesson'});
