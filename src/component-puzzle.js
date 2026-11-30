@@ -1,6 +1,8 @@
 import {FORM_CATALOG} from './construction-data.js';
 import {getPuzzleRound} from './construction-core.js';
 
+const PART_NUMBERS = '一二三四五六七八';
+
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -129,7 +131,7 @@ function renderRoundReview(root, state, round, onAction, renderGlyph) {
   return review;
 }
 
-/** Render the discovery puzzle while leaving state transitions and glyph lifecycle to its owner. */
+/** Render the current pinyin question and its selectable parts. */
 export function renderComponentPuzzle(root, {state, pool, onAction, renderGlyph}) {
   const wrapper = node('div', undefined, 'component-puzzle');
   const round = getPuzzleRound(state);
@@ -139,15 +141,25 @@ export function renderComponentPuzzle(root, {state, pool, onAction, renderGlyph}
     return;
   }
 
-  wrapper.append(node('h3', '拼一拼', 'puzzle-heading'));
-
-  if (!round.targets.length) {
+  if (!round.question) {
+    wrapper.append(node('h3', '拼一拼', 'puzzle-heading'));
     const empty = node('div', undefined, 'construction-empty');
-    empty.append(node('h3', '本课先练笔画'), node('p', '本课没有可出题的核定分拆。请切换“笔画很忙”，认识整个汉字。'));
+    empty.append(node('h3', '本课先练笔画'), node('p', '本课暂无带拼音的合体字可以拼。请切换“笔画很忙”。'));
     wrapper.append(empty, coverage(pool), references());
     root.append(wrapper);
     return;
   }
+
+  const {target, partIds} = round.question;
+  const componentFor = id => FORM_CATALOG.components[id] ?? pool.wholeComponents.get(id);
+  const solved = state.feedback === 'matched';
+  const prompt = node('div', undefined, 'puzzle-prompt');
+  const pinyin = node('strong', target.pinyin, 'puzzle-pinyin');
+  pinyin.lang = 'zh-Latn';
+  pinyin.tabIndex = -1;
+  const questionNumber = round.found.length + (solved ? 0 : 1);
+  prompt.append(node('h3', '拼一拼', 'puzzle-heading'), pinyin, node('span', `本轮第 ${questionNumber} / ${round.targets.length} 字`, 'puzzle-question-count'));
+  wrapper.append(prompt);
 
   const row = node('div', undefined, 'puzzle-workspace');
   const choices = node('section', undefined, 'puzzle-choices');
@@ -156,12 +168,15 @@ export function renderComponentPuzzle(root, {state, pool, onAction, renderGlyph}
   choicesHeading.append(node('h4', '部件'), node('span', `第 ${state.roundIndex + 1} / ${round.total} 轮`));
   choices.append(choicesHeading);
   const palette = node('div', undefined, 'parts-palette');
-  const partIds = new Set(round.targets.flatMap(target => target.parts.map(part => part.id)));
-  const components = pool.components.filter(component => partIds.has(component.id));
-  for (const [index, component] of components.entries()) {
-    const card = button('', 'part-card', () => pickPart(root, card, palette, index, component.id, state.selected.length, onAction));
+  for (const [index, id] of partIds.entries()) {
+    const component = componentFor(id);
+    const number = node('span', PART_NUMBERS[index], 'puzzle-part-number');
+    number.setAttribute('aria-hidden', 'true');
+    const card = button('', 'part-card', () => pickPart(root, card, palette, index, id, state.selected.length, onAction));
     card.setAttribute('aria-label', `选择${component.name}`);
-    card.append(componentShape(component, renderGlyph), node('span', component.name));
+    card.setAttribute('aria-description', `${PART_NUMBERS[index]}号部件`);
+    card.disabled = solved;
+    card.append(number, componentShape(component, renderGlyph), node('span', component.name));
     palette.append(card);
   }
   choices.append(palette);
@@ -172,41 +187,49 @@ export function renderComponentPuzzle(root, {state, pool, onAction, renderGlyph}
   const tray = node('div', undefined, 'parts-tray');
   tray.setAttribute('aria-label', '选中的部件');
   for (const [index, id] of state.selected.entries()) {
-    const component = FORM_CATALOG.components[id];
+    const component = componentFor(id);
     const card = button('', 'selected-part', () => onAction('remove', index));
     card.setAttribute('aria-label', `移除第${index + 1}个${component.name}`);
     card.append(componentShape(component, renderGlyph), node('span', `${component.name} ×`));
     tray.append(card);
   }
-  if (!state.selected.length) tray.append(node('p', '从上方选择部件。'));
-  let message = '可以先观察部件的形状。';
-  if (state.feedback === 'retry') message = '这组还没有拼成本轮的字，试着换一换部件。';
-  else if (state.feedback === 'matched') message = '拼出来了！一起读一读，再找下一个。';
+  if (!state.selected.length) tray.append(node('p', solved ? '拼对了！' : '读拼音，选部件。'));
+  const message = state.feedback === 'retry' ? '这一题再试试。' : '';
   const status = node('p', message, 'construction-status');
   status.setAttribute('role', 'status');
   const check = button('合一合', 'construction-primary', () => {
     onAction('check', null);
     const review = root.querySelector('.puzzle-round-review');
     review?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'});
-    review?.querySelector('h3').focus({preventScroll:true});
+    const focus = review?.querySelector('h3') ?? root.querySelector('.puzzle-next-question, .puzzle-check');
+    focus?.focus({preventScroll:true});
   });
+  check.classList.add('puzzle-check');
   check.disabled = !state.selected.length;
-  assembly.append(tray, check, status);
+  assembly.append(tray);
+  if (!solved) assembly.append(check, status);
 
   const answers = node('section', undefined, 'puzzle-answers');
   answers.setAttribute('aria-label', '拼出的汉字和本课发现');
   answers.append(node('h4', '拼出的字'));
   const reveal = node('div', undefined, 'puzzle-reveal');
   reveal.setAttribute('aria-live', 'polite');
-  for (const character of state.revealed) {
-    const record = round.targets.find(puzzle => puzzle.character === character);
-    if (!record) continue;
+  if (solved) {
     const card = node('article');
-    renderGlyph(card, character, null, {parts:record.parts});
-    card.append(node('strong', character), node('p', record.parts.map(part => FORM_CATALOG.components[part.id].name).join(' ＋ ')));
+    renderGlyph(card, target.character, null, {parts:target.parts});
+    card.append(node('strong', target.character), node('p', target.parts.map(part => FORM_CATALOG.components[part.id].name).join(' ＋ ')));
     reveal.append(card);
   }
   answers.append(reveal);
+  if (solved) {
+    const next = button('下一字', 'construction-primary puzzle-next-question', () => {
+      onAction('next-question', null);
+      const clue = root.querySelector('.puzzle-pinyin');
+      clue?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'});
+      clue?.focus({preventScroll:true});
+    });
+    answers.append(next);
+  }
   answers.append(node('h4', `本轮拼出 ${round.found.length} / ${round.targets.length}`, 'puzzle-collection-label'));
   const collected = node('div', undefined, 'puzzle-collected');
   for (const character of round.found) collected.append(node('span', character));

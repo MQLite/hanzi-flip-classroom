@@ -1,28 +1,58 @@
 import {describe,it,expect} from 'vitest';
-import {createPuzzleState,selectPuzzlePart,removePuzzlePart,checkPuzzle,nextPuzzleRound,createStrokeState,placeStroke,undoStroke,nextStrokeCharacter} from '../src/construction-core.js';
+import {createPuzzleState,getPuzzleRound,selectPuzzlePart,removePuzzlePart,checkPuzzle,nextPuzzleQuestion,nextPuzzleRound,createStrokeState,placeStroke,undoStroke,nextStrokeCharacter} from '../src/construction-core.js';
 import {isJourneyStageComplete} from '../src/island-journey-data.js';
 
-const targets=[{character:'明',parts:[{id:'日'},{id:'月'}]},{character:'好',parts:[{id:'女'},{id:'子'}]},{character:'林',parts:[{id:'木'},{id:'木'}]},{character:'呆',parts:[{id:'口'},{id:'木'}]},{character:'杏',parts:[{id:'木'},{id:'口'}]}];
+const target=(character,pinyin,...ids)=>({character,pinyin,parts:ids.map(id=>({id}))});
+const targets=[target('明','míng','日','月'),target('好','hǎo','女','子'),target('林','lín','木','木'),target('呆','dāi','口','木'),target('杏','xìng','木','口')];
 const choose=(state,...ids)=>ids.reduce(selectPuzzlePart,state);
 const chars=[{character:'三',names:['横','横','横']},{character:'十',names:['横','竖']}];
 const geometry={medians:[[[100,700],[800,700]],[[200,450],[700,450]],[[80,180],[850,180]]]};
-describe('discovery component puzzle',()=>{
-  it('does not expose an answer before a valid combination',()=>{let s=createPuzzleState(targets);s=choose(s,'日');expect(s.revealed).toEqual([]);s=checkPuzzle(s);expect(s.feedback).toBe('retry');expect(s.revealed).toEqual([]);expect(s.found).toEqual([]);});
-  it('matches a multiset, requires repeated parts and deduplicates collection',()=>{let s=createPuzzleState(targets);s=checkPuzzle(choose(s,'木'));expect(s.found).toEqual([]);s=checkPuzzle(choose(createPuzzleState(targets),'木','木'));expect(s.found).toEqual(['林']);s=checkPuzzle(choose(s,'木','木'));expect(s.found).toEqual(['林']);});
-  it('reveals all legitimate answers in the current round and supports removing a selection',()=>{let s=choose(createPuzzleState([targets[1],...targets.slice(3)]),'木','女','口');s=removePuzzlePart(s,1);s=checkPuzzle(s);expect(s.revealed).toEqual(['呆','杏']);expect(s.found).toEqual(['呆','杏']);expect(s.selected).toEqual([]);});
+describe('pinyin component puzzle',()=>{
+  it('rejects a combination for another lesson character and reveals only the current answer',()=>{
+    let state=createPuzzleState(targets);
+    expect(getPuzzleRound(state).question.target.pinyin).toBe('míng');
+    expect(nextPuzzleQuestion(state)).toBe(state);
+    state=checkPuzzle(choose(state,'女','子'));
+    expect(state).toMatchObject({feedback:'retry',found:[],selected:['女','子']});
+    state=removePuzzlePart(removePuzzlePart(state,0),0);
+    state=checkPuzzle(choose(state,'月','日'));
+    expect(state).toMatchObject({feedback:'matched',found:['明'],selected:[]});
+    expect(selectPuzzlePart(state,'女')).toBe(state);
+    expect(getPuzzleRound(nextPuzzleQuestion(state)).question.target.pinyin).toBe('hǎo');
+  });
+  it('requires repeated parts and accepts a shared component combination only for the active prompt',()=>{
+    let state=createPuzzleState(targets.slice(2));
+    expect(checkPuzzle(choose(state,'木')).found).toEqual([]);
+    state=checkPuzzle(choose(state,'木','木'));
+    expect(state.found).toEqual(['林']);
+    state=checkPuzzle(choose(nextPuzzleQuestion(state),'木','口'));
+    expect(state.found).toEqual(['林','呆']);
+    state=checkPuzzle(choose(nextPuzzleQuestion(state),'口','木'));
+    expect(state.found).toEqual(['林','呆','杏']);
+  });
+  it('omits a competing homophone but uses other lesson forms as distractors',()=>{
+    const lesson=[target('她','tā','女','也'),target('他','tā','亻','也')];
+    const source=[...lesson,{character:'人',pinyin:'rén',wholeId:'人',parts:[]}];
+    const state=createPuzzleState(lesson,source);
+    expect(getPuzzleRound(state).question.partIds).toHaveLength(3);
+    expect(getPuzzleRound(state).question.partIds).toEqual(expect.arrayContaining(['也','女','人']));
+    expect(selectPuzzlePart(state,'亻')).toBe(state);
+    const next=nextPuzzleQuestion(checkPuzzle(choose(state,'女','也')));
+    expect(getPuzzleRound(next).question.partIds).toEqual(expect.arrayContaining(['也','亻','人']));
+    expect(selectPuzzlePart(next,'女')).toBe(next);
+  });
   it('keeps later matches hidden and only completes the island after the final round', () => {
     let state = createPuzzleState(targets);
     expect(nextPuzzleRound(state)).toBe(state);
     for (const parts of [['日','月'], ['女','子'], ['木','木'], ['口','木']]) {
-      state = checkPuzzle(choose(state,...parts));
+      state = nextPuzzleQuestion(checkPuzzle(choose(state,...parts)));
     }
-    expect(state.revealed).toEqual(['呆']);
+    expect(getPuzzleRound(state).complete).toBe(true);
     expect(isJourneyStageComplete('puzzle',{puzzleState:state})).toBe(false);
     state = nextPuzzleRound(state);
-    expect(state).toMatchObject({roundIndex:1,found:['明','好','林','呆'],revealed:[]});
-    expect(selectPuzzlePart(state,'日')).toBe(state);
+    expect(state).toMatchObject({roundIndex:1,found:['明','好','林','呆'],feedback:'ready'});
     state = checkPuzzle(choose(state,'木','口'));
-    expect(state.revealed).toEqual(['杏']);
+    expect(state.found.at(-1)).toBe('杏');
     expect(nextPuzzleRound(state)).toBe(state);
     expect(isJourneyStageComplete('puzzle',{puzzleState:state})).toBe(true);
   });

@@ -14,7 +14,7 @@
 import '/src/construction.css';
 import '/src/component-puzzle.css';
 import {renderComponentPuzzle} from '/src/component-puzzle.js';
-import {createPuzzleState, selectPuzzlePart, removePuzzlePart, checkPuzzle} from '/src/construction-core.js';
+import {createPuzzleState, selectPuzzlePart, removePuzzlePart, checkPuzzle, nextPuzzleQuestion, nextPuzzleRound} from '/src/construction-core.js';
 import {FORM_CATALOG, getConstructionPool} from '/src/construction-data.js';
 import {DEFAULT_QUESTIONS} from '/src/data.js';
 import {PARADISE_QUESTIONS, TEXTBOOK_QUESTIONS, ZHONGWEN_QUESTIONS} from '/src/curriculum.js';
@@ -22,15 +22,19 @@ import {PARADISE_QUESTIONS, TEXTBOOK_QUESTIONS, ZHONGWEN_QUESTIONS} from '/src/c
 const scenario = new URLSearchParams(location.search).get('scenario') || 'default';
 const all = [...DEFAULT_QUESTIONS, ...PARADISE_QUESTIONS, ...TEXTBOOK_QUESTIONS, ...ZHONGWEN_QUESTIONS];
 const customCharacters = scenario === 'long' ? Object.keys(FORM_CATALOG.characters) : scenario === 'empty' ? ['中', '龘'] : ['林', '叶', '古', '好', '中', '老', '龘'];
-const questions = customCharacters.map((character, index) => ({id: `fixture/${index}`, character, grade: 1}));
+const readings = {林:'lín',叶:'yè',古:'gǔ',好:'hǎo',中:'zhōng',老:'lǎo'};
+const textbookReadings = new Map(all.map(({character,pinyin}) => [character,pinyin]));
+const questions = customCharacters.map((character, index) => ({id: `fixture/${index}`, character, grade: 1, pinyin:readings[character] ?? textbookReadings.get(character)}));
 const pool = scenario === 'default' ? getConstructionPool({source:'paradise', stage:'1A', lesson:1}, all, 1) : getConstructionPool({source:'personal'}, questions, 1);
 const original = JSON.stringify({all, pool});
-let state = createPuzzleState(pool.puzzles);
+let state = createPuzzleState(pool.puzzles,pool.characters);
 const root = document.querySelector('#fixture');
 function onAction(action, value) {
   if (action === 'part') state = selectPuzzlePart(state, value);
   if (action === 'remove') state = removePuzzlePart(state, value);
   if (action === 'check') state = checkPuzzle(state);
+  if (action === 'next-question') state = nextPuzzleQuestion(state);
+  if (action === 'next-round') state = nextPuzzleRound(state);
   draw();
 }
 const NS = 'http://www.w3.org/2000/svg', cache = new Map();

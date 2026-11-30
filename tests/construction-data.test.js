@@ -2,9 +2,32 @@ import {describe,it,expect} from 'vitest';
 import fs from 'node:fs';
 import {FORM_CATALOG,STROKE_NAMES,getConstructionPool} from '../src/construction-data.js';
 import {DEFAULT_QUESTIONS} from '../src/data.js';
-import {TEXTBOOK_QUESTIONS,PARADISE_QUESTIONS,ZHONGWEN_QUESTIONS} from '../src/curriculum.js';
+import {COURSES,PARADISE_COURSES,ZHONGWEN_COURSES,TEXTBOOK_QUESTIONS,PARADISE_QUESTIONS,ZHONGWEN_QUESTIONS} from '../src/curriculum.js';
+import {createPuzzleState} from '../src/construction-core.js';
 const all=[...DEFAULT_QUESTIONS,...TEXTBOOK_QUESTIONS,...PARADISE_QUESTIONS,...ZHONGWEN_QUESTIONS];
 describe('reviewed character forms',()=>{
+  it('uses lesson characters, renderable parts, and one available combination per pronunciation',()=>{
+    for(const [source,courses] of [['textbook',COURSES],['paradise',PARADISE_COURSES],['zhongwen',ZHONGWEN_COURSES]]){
+      for(const {stage,lesson,characters} of courses){
+        const pool=getConstructionPool({source,stage,lesson},all);
+        const {palettes}=createPuzzleState(pool.puzzles,pool.characters);
+        for(const [index,target] of pool.puzzles.entries()){
+          expect(characters).toContain(target.character);
+          expect(target.pinyin.trim()).not.toBe('');
+          const partIds=palettes[index];
+          expect(partIds.length).toBeLessThanOrEqual(8);
+          expect(partIds).toEqual(expect.arrayContaining(target.parts.map(part=>part.id)));
+          for(const id of partIds){
+            const component=FORM_CATALOG.components[id] ?? pool.wholeComponents.get(id);
+            expect(component?.example.character,`${source} ${stage} lesson ${lesson} ${target.character} ${id}`).toBeTruthy();
+          }
+          const rival=pool.characters.find(candidate=>candidate.character!==target.character&&candidate.pinyin===target.pinyin&&
+            candidate.parts.length>1&&candidate.parts.every(part=>partIds.includes(part.id)));
+          expect(rival?.character,target.character).toBeUndefined();
+        }
+      }
+    }
+  });
   it('covers all current characters with canonical counts and five-category orders',()=>{
     // The official five-way indexing groups 提 with 横, 竖钩 with 竖;
     // 弯钩 may project to 竖 or 折 depending on the actual stroke form.

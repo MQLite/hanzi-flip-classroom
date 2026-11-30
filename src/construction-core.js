@@ -1,42 +1,82 @@
 const signature=ids=>[...ids].sort().join('|');
 const PUZZLE_ROUND_SIZE = 4;
+const PUZZLE_PALETTE_SIZE = 8;
+const partIds=record=>record.parts.map(part=>part.id);
 
-export function createPuzzleState(targets=[]){
-  return {targets,roundIndex:0,selected:[],found:[],revealed:[],feedback:'ready'};
+function puzzlePalettes(targets,sources,random) {
+  const forms=sources.map(record=>({
+    character:record.character,
+    reading:record.pinyin?.normalize('NFC').trim().toLowerCase(),
+    ids:partIds(record),
+  }));
+  const otherParts=new Set(forms.flatMap(form=>form.ids));
+  const wholeForms=sources.map(source=>source.wholeId).filter(Boolean);
+  return targets.map(target=>{
+    const required=partIds(target);
+    const options=new Set(required);
+    const reading=target.pinyin?.normalize('NFC').trim().toLowerCase();
+    // Leave at least one unavailable part in any other character with the same reading.
+    const rivals=forms.filter(form=>reading&&form.reading===reading&&form.character!==target.character&&
+      form.ids.length>1&&signature(form.ids)!==signature(required)&&form.ids.some(id=>!options.has(id)));
+    for (const [limit,candidates] of [[PUZZLE_PALETTE_SIZE,otherParts],[5,wholeForms]]) {
+      for (const candidate of candidates) {
+        if (options.size>=limit) break;
+        if (!rivals.some(form=>form.ids.every(id=>id===candidate||options.has(id)))) options.add(candidate);
+      }
+    }
+    const palette=[...options];
+    for (let index=palette.length-1;index>0;index--) {
+      const swap=Math.floor(random()*(index+1));
+      [palette[index],palette[swap]]=[palette[swap],palette[index]];
+    }
+    return palette;
+  });
+}
+
+export function createPuzzleState(targets=[],sources=targets,random=Math.random){
+  return {targets,palettes:puzzlePalettes(targets,sources,random),roundIndex:0,selected:[],found:[],feedback:'ready'};
 }
 
 export function getPuzzleRound(state) {
   const start = state.roundIndex * PUZZLE_ROUND_SIZE;
   const targets = state.targets.slice(start, start + PUZZLE_ROUND_SIZE);
-  const found = state.found.filter(character => targets.some(target => target.character === character));
+  const found = state.found.slice(start, start + PUZZLE_ROUND_SIZE);
+  const questionIndex = found.length - (state.feedback === 'matched' ? 1 : 0);
+  const target = targets[questionIndex];
   return {
     targets,
     found,
+    question: target && {target, partIds:state.palettes[start + questionIndex]},
     complete: targets.length > 0 && found.length === targets.length,
     total: Math.ceil(state.targets.length / PUZZLE_ROUND_SIZE),
   };
 }
 
+export function nextPuzzleQuestion(state) {
+  if (state.feedback !== 'matched' || getPuzzleRound(state).complete) return state;
+  return {...state,feedback:'ready'};
+}
+
 export function nextPuzzleRound(state) {
   const round = getPuzzleRound(state);
   if (!round.complete || state.roundIndex + 1 >= round.total) return state;
-  return {...state,roundIndex:state.roundIndex + 1,selected:[],revealed:[],feedback:'ready'};
+  return {...state,roundIndex:state.roundIndex + 1,feedback:'ready'};
 }
 
 export function selectPuzzlePart(state,id){
-  const round = getPuzzleRound(state);
-  if(round.complete||state.selected.length>=4||!round.targets.some(t=>t.parts.some(p=>p.id===id)))return state;
-  return {...state,selected:[...state.selected,id],revealed:[],feedback:'ready'};
+  if(state.feedback==='matched'||state.selected.length>=4||!getPuzzleRound(state).question?.partIds.includes(id))return state;
+  return {...state,selected:[...state.selected,id],feedback:'ready'};
 }
 export function removePuzzlePart(state,index){
   if(!Number.isInteger(index)||index<0||index>=state.selected.length)return state;
-  return {...state,selected:state.selected.filter((_,i)=>i!==index),revealed:[],feedback:'ready'};
+  return {...state,selected:state.selected.filter((_,i)=>i!==index),feedback:'ready'};
 }
 export function checkPuzzle(state){
-  const key=signature(state.selected);
-  const revealed=getPuzzleRound(state).targets.filter(t=>signature(t.parts.map(p=>p.id))===key).map(t=>t.character);
-  if(!revealed.length)return {...state,revealed:[],feedback:'retry'};
-  return {...state,selected:[],revealed,found:[...new Set([...state.found,...revealed])],feedback:'matched'};
+  const question=getPuzzleRound(state).question;
+  if(!question||!state.selected.length||state.feedback==='matched')return state;
+  const {target}=question;
+  if(signature(state.selected)!==signature(partIds(target)))return {...state,feedback:'retry'};
+  return {...state,selected:[],found:[...state.found,target.character],feedback:'matched'};
 }
 
 export function createStrokeState(characters=[]){

@@ -59,7 +59,7 @@ import {createSudokuState,collectSudokuWord,placeSudokuWord,clearSudokuCell,undo
 import './construction.css';
 import {getConstructionPool} from './construction-data.js';
 import {createConstructionView} from './construction-view.js';
-import {createPuzzleState,selectPuzzlePart,removePuzzlePart,checkPuzzle,nextPuzzleRound,createStrokeState,placeStroke,undoStroke,nextStrokeCharacter} from './construction-core.js';
+import {createPuzzleState,selectPuzzlePart,removePuzzlePart,checkPuzzle,nextPuzzleQuestion,nextPuzzleRound,createStrokeState,placeStroke,undoStroke,nextStrokeCharacter} from './construction-core.js';
 import {createHandwritingState,submitHandwritingStroke,undoHandwritingStroke,rewriteHandwritingCharacter,navigateHandwriting} from './handwriting-core.js';
 import {mountPrizeRecord} from './prize-record.js';
 
@@ -190,10 +190,10 @@ const isConstruction=mode=>mode==='puzzle'||mode==='strokes';
 function prepareConstruction(){
   if(selection.source!=='personal')selection={...selection,scope:'lesson'};
   constructionPool=getConstructionPool(selection,bank.questions,grade);
-  if(gameMode==='puzzle')puzzleState=createPuzzleState(constructionPool.puzzles);
+  if(gameMode==='puzzle')puzzleState=createPuzzleState(constructionPool.puzzles,constructionPool.characters);
   else {strokeState=createStrokeState(constructionPool.characters);handwritingState=createHandwritingState(constructionPool.characters);}
 }
-$('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字拼图：先只给部件，学生发现能组成的本课汉字；同一部件可多选，点“合一合”后才揭晓。独体字不强拆，尚不确定的分拆不出题。展开“本课新部件”可看英文介绍。笔画很忙：学生说名称，老师选笔听读音，再拖到大田字格的白色字影位置；也可选笔后点位置，或用键盘聚焦字影后回车。两种练习共用“笔顺提示”开关，上新课时可看编号和箭头，复习时可关闭。按规范笔顺逐笔完成，支持撤回和关闭读音；触屏描写写完一字会全屏显示描写参考分，关闭后继续；课末可进入基础笔画复习与预习。切换游戏保留本页进度，刷新重置。两个游戏使用当前课次，不改变个人题库。</p>');
+$('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字拼图：每题先读拼音，再选带编号的部件。同一部件可以多选，拼对后点“下一字”。独体字不强拆，尚不确定的分拆不出题。展开“本课新部件”可看英文介绍。笔画很忙：学生说名称，老师选笔听读音，再拖到大田字格的白色字影位置；也可选笔后点位置，或用键盘聚焦字影后回车。两种练习共用“笔顺提示”开关，上新课时可看编号和箭头，复习时可关闭。按规范笔顺逐笔完成，支持撤回和关闭读音；触屏描写写完一字会全屏显示描写参考分，关闭后继续；课末可进入基础笔画复习与预习。切换游戏保留本页进度，刷新重置。两个游戏使用当前课次，不改变个人题库。</p>');
 function prepareMaze(){
   if(selection.source!=='personal')selection={...selection,scope:'lesson'};
   const pool=getMolePool({...selection,grade,type:'characters'},bank.questions);
@@ -402,6 +402,7 @@ function constructionIntent(intent,value){
     if(intent==='part')puzzleState=selectPuzzlePart(puzzleState,value);
     else if(intent==='remove')puzzleState=removePuzzlePart(puzzleState,value);
     else if(intent==='check')puzzleState=checkPuzzle(puzzleState);
+    else if(intent==='next-question')puzzleState=nextPuzzleQuestion(puzzleState);
     else if(intent==='next-round')puzzleState=nextPuzzleRound(puzzleState);
   }else if(strokeInputMode==='write'){
     if(intent==='trace')handwritingState=submitHandwritingStroke(handwritingState,value.points,value.geometry);
@@ -619,7 +620,7 @@ function switchMode(mode, linkedSelection, journeyTransfer=false) {
   $('#mode-workshop').setAttribute('aria-pressed',String(mode === 'workshop'));
   $('.lesson-heading h2').textContent = mode==='puzzle'?'汉字拼图':mode==='strokes'?'笔画很忙':mode==='maze'?'汉字迷宫':mode==='building'?'汉字建筑师':mode==='poison'?'女巫的毒药':mode==='mole'?'打地鼠':mode==='explore'?'情景探索':mode==='sudoku'?'汉字数独':mode === 'train' ? '句子小火车' : mode === 'workshop' ? '组词小工坊' : '识字翻翻乐';
   $('.lesson-heading > p').textContent = mode==='maze'?'观察路线 · 认字前进 · 找到出口':mode==='building'?'读词搭建 · 随机挑战 · 读句复原':mode==='poison'?'闭眼藏毒 · 大声读词 · 魔法变身':mode==='mole'?'读生字 · 认词语 · 快乐挥锤':mode==='explore'?'观察情景 · 寻找线索 · 读懂中文':mode==='sudoku'?'认词整理 · 九宫格填空':mode === 'train' ? '接车厢 · 排句子 · 快乐出发' : mode === 'workshop' ? '挑活字 · 排词语 · 融合木质印版' : '看一看 · 读一读 · 说一说';
-  if(isConstruction(mode))$('.lesson-heading > p').textContent=mode==='puzzle'?'观察部件 · 发现汉字':'听笔画 · 按笔顺 · 写汉字';
+  if(isConstruction(mode))$('.lesson-heading > p').textContent=mode==='puzzle'?'读拼音 · 拼汉字':'听笔画 · 按笔顺 · 写汉字';
   $('#reveal').textContent = mode === 'workshop' ? '揭晓参考词' : '翻牌揭晓';
   $('#reveal').setAttribute('aria-label',mode === 'workshop' ? '揭晓参考词' : '翻牌揭晓');
   const shortcutLabel = $('footer > span');
@@ -830,8 +831,8 @@ function render() {
   if(isConstruction(gameMode)){
     strokeCleanup?.();strokeCleanup=null;cardStrokeCleanup?.();cardStrokeCleanup=null;cardStrokeKey=null;cardStrokeView=null;$('#card-face').replaceChildren();
     for(const id of ['#extension-toggle','#extension-hint','#extension'])$(id).hidden=true;
-    $('#round-caption').textContent=gameMode==='puzzle'?'本课部件 · 自己发现汉字':'本课生字 · 规范笔顺';
-    $('footer > span').textContent=gameMode==='puzzle'?'先选部件，再合一合；每个汉字只收集一次。':strokeInputMode==='write'?'按笔顺逐笔描写，写完一字可看全屏参考分。':'学生说名称，老师拖笔画；按笔顺完成后进入总复习。';
+    $('#round-caption').textContent=gameMode==='puzzle'?'每次拼一个本课生字':'本课生字 · 规范笔顺';
+    $('footer > span').textContent=gameMode==='puzzle'?'读拼音，选部件编号，再点「合一合」。':strokeInputMode==='write'?'按笔顺逐笔描写，写完一字可看全屏参考分。':'学生说名称，老师拖笔画；按笔顺完成后进入总复习。';
     return;
   }
   if(gameMode==='explore'){

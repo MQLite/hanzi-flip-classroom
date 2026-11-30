@@ -12,9 +12,26 @@ test('site: navigation order, direct links, mode snapshots and unchanged stored 
  expect(await page.evaluate(()=>localStorage.getItem('hanzi-flip.question-bank'))).toBe(stored);
  await page.goto('/?mode=strokes');await expect(page.locator('#mode-strokes')).toHaveAttribute('aria-pressed','true');
 });
-test('fixture: selects parts without a target and reveals only a matching character',async({page})=>{
+test('fixture: numbered components match only the current pinyin prompt',async({page})=>{
  await page.goto('/tests/construction/fixture.html?mode=puzzle');await expect(page.locator('.parts-palette button').first()).toBeVisible();await expect(page.locator('.puzzle-reveal svg')).toHaveCount(0);
- await page.locator('.parts-palette button').filter({hasText:'日'}).first().click();await page.locator('.parts-palette button').filter({hasText:'月'}).first().click();await page.getByRole('button',{name:'合一合',exact:true}).click();await expect(page.locator('.puzzle-reveal')).toContainText('明');await expect(page.locator('.puzzle-reveal svg')).toHaveCount(1);
+ await expect(page.locator('.puzzle-pinyin')).toHaveText('hǎo');
+ const choices=page.locator('.parts-palette');
+ const badges=await choices.locator('.puzzle-part-number').allTextContents();
+ expect(badges).toEqual([...'一二三四五'.slice(0,badges.length)]);
+ expect(badges.length).toBeGreaterThan(2);
+ const first=choices.getByRole('button').filter({has:page.locator('.puzzle-part-number',{hasText:'一'})});
+ await first.click();
+ await expect(page.locator('.parts-tray button')).toHaveCount(1);
+ await page.locator('.parts-tray button').click();
+ await choices.getByRole('button',{name:'选择女',exact:true}).click();
+ await choices.getByRole('button',{name:'选择子',exact:true}).click();
+ await page.getByRole('button',{name:'合一合',exact:true}).click();
+ await expect(page.locator('.puzzle-reveal strong')).toHaveText('好');
+ await page.getByRole('button',{name:'下一字',exact:true}).click();
+ await expect(page.locator('.puzzle-pinyin')).toHaveText('míng');
+ await expect(page.locator('.puzzle-reveal strong')).toHaveCount(0);
+ await page.locator('.parts-palette button').filter({hasText:'日'}).first().click();await page.locator('.parts-palette button').filter({hasText:'月'}).first().click();await page.getByRole('button',{name:'合一合',exact:true}).click();
+ await expect(page.locator('.puzzle-round-character-text')).toHaveText(['好','明']);
 });
 test('fixture: large white-shadow grid, selecting plays real audio but does not write',async({page})=>{
  await page.goto('/tests/construction/fixture.html?mode=strokes');const grid=page.locator('.writing-grid');await expect(grid.locator('.glyph-shadow path').first()).toBeVisible();expect((await grid.boundingBox()).width).toBeGreaterThan(400);
@@ -73,6 +90,21 @@ test('site: a merged puzzle answer is fully visible on a 720p projector',async({
  const card=page.locator('.puzzle-reveal article');await expect(card).toContainText('好');await expect(card.locator('svg path')).toHaveCount(6);const bounds=await card.boundingBox();expect(bounds.y+bounds.height).toBeLessThanOrEqual(720);
 });
 
+test('puzzle: a lesson with one puzzle still offers other reviewed forms from that lesson', async ({page}) => {
+  await page.goto('/?mode=puzzle&source=zhongwen&stage=1&lesson=4');
+  await expect(page.locator('.puzzle-pinyin')).toHaveText('dì');
+  const parts=page.locator('.parts-palette');
+  await expect(parts.locator('.puzzle-part-number')).toHaveCount(5);
+  for (const card of await parts.locator('.part-card').all()) {
+    await expect(card.locator('svg path').first()).toBeVisible();
+  }
+  for (const part of FORM_CATALOG.characters['地'].parts) {
+    await parts.getByRole('button',{name:`选择${FORM_CATALOG.components[part.id].name}`,exact:true}).click();
+  }
+  await page.getByRole('button',{name:'合一合',exact:true}).click();
+  await expect(page.locator('.puzzle-round-character-text')).toHaveText(['地']);
+});
+
 test('puzzle: the component wall spans the page and a selected tile pops into the tray below', async ({page}, testInfo) => {
   await page.setViewportSize({width:1280,height:720});
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -120,15 +152,13 @@ test('puzzle: each round shows all its characters for a read-aloud before the ma
   const collected = page.locator('.puzzle-collected span');
   const reading = page.getByRole('region', {name:'一起读一读'});
   const next = page.getByRole('button', {name:'下一轮', exact:true});
-  const rounds = ['哪国美澳', '利加拿英', '法带'];
+  const rounds = ['哪国美澳', '利加拿英', '法'];
   for (const [index, characters] of rounds.entries()) {
     await expect(wall).toContainText(`第 ${index + 1} / 3 轮`);
     await expect(page.locator('.puzzle-collection-label')).toHaveText(`本轮拼出 0 / ${characters.length}`);
     await expect(reading).toHaveCount(0);
     await expect(next).toHaveCount(0);
-    const parts = [...characters].flatMap(character => FORM_CATALOG.characters[character].parts.map(part => part.id));
-    await expect(wall.getByRole('button')).toHaveCount(new Set(parts).size);
-    const solveOrder = [...characters].reverse();
+    const solveOrder = [...characters];
     for (const [position, character] of solveOrder.entries()) {
       for (const part of FORM_CATALOG.characters[character].parts) {
         const name = FORM_CATALOG.components[part.id].name;
@@ -138,6 +168,8 @@ test('puzzle: each round shows all its characters for a read-aloud before the ma
       if (position < solveOrder.length - 1) {
         await expect(page.locator('.puzzle-reveal strong')).toHaveText(character);
         await expect(reading).toHaveCount(0);
+        await page.getByRole('button',{name:'下一字',exact:true}).click();
+        await expect(page.locator('.puzzle-pinyin')).toBeFocused();
       }
     }
     const heading = reading.getByRole('heading', {name:'一起读一读'});
