@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#244e41">
+  <title>YCT 测试 · 汉字奇遇岛</title>
+</head>
+<body>
+  <header class="yct-header">
+    <a class="yct-brand" data-home href="./"><span class="brand-mark" aria-hidden="true">字</span>汉字奇遇岛</a>
+    <a class="yct-home" data-home href="./">小岛地图</a>
+  </header>
+  <main class="yct-main">
+    <div class="yct-toolbar">
+      <label for="bank-source">题库<select id="bank-source" aria-label="题库来源"></select></label>
+      <label for="yct-level">等级<select id="yct-level" aria-label="YCT 等级"></select></label>
+    </div>
+    <section id="yct-intro" class="yct-panel" aria-labelledby="yct-title">
+      <h1 id="yct-title">YCT 测试</h1>
+      <p id="yct-description"></p>
+      <ul class="yct-section-list" id="yct-sections"></ul>
+      <button class="yct-primary" id="yct-start" type="button">开始测试</button>
+      <p class="yct-note">原创课堂短测 · 每题 1 分</p>
+    </section>
+    <div id="yct-attempt" class="yct-workspace" hidden>
+      <section class="yct-panel" id="yct-question" aria-label="当前题目"></section>
+      <aside class="yct-panel yct-answer-sheet" aria-labelledby="yct-answer-title">
+        <h2 id="yct-answer-title">答题进度</h2>
+        <p id="yct-progress" aria-live="polite"></p>
+        <nav id="yct-question-list" aria-label="跳转题目"></nav>
+        <button class="yct-primary" id="yct-submit" type="button">交卷</button>
+        <button id="yct-exit" type="button">退出测试</button>
+      </aside>
+    </div>
+    <section class="yct-panel yct-results" id="yct-results" aria-labelledby="yct-result-title" hidden>
+      <h1 id="yct-result-title" tabindex="-1">测试结果</h1>
+      <p id="yct-score"></p>
+      <ul id="yct-section-scores" class="yct-section-list"></ul>
+      <div class="yct-controls">
+        <button class="yct-primary" id="yct-retry" type="button">再测一次</button>
+        <button id="yct-change-level" type="button">选择等级</button>
+      </div>
+      <div id="yct-review"></div>
+    </section>
+  </main>
+  <script type="module" src="/src/yct.js"></script>
+</body>
+</html>

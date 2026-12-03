@@ -62,6 +62,7 @@ import {createConstructionView} from './construction-view.js';
 import {createPuzzleState,selectPuzzlePart,removePuzzlePart,checkPuzzle,nextPuzzleQuestion,nextPuzzleRound,createStrokeState,placeStroke,undoStroke,nextStrokeCharacter} from './construction-core.js';
 import {createHandwritingState,submitHandwritingStroke,undoHandwritingStroke,rewriteHandwritingCharacter,navigateHandwriting} from './handwriting-core.js';
 import {mountPrizeRecord} from './prize-record.js';
+import {bankSourceOptions} from './question-bank-sources.js';
 
 const app = document.querySelector("#app");
 app.innerHTML = `<header class="site-header"><a class="brand" href="./" aria-label="汉字奇遇岛首页"><span class="brand-mark">字<span></span></span><div><h1>汉字奇遇岛</h1><p>每一个汉字，都是一次小小的发现。</p></div></a><nav aria-label="教师工具"><span class="teacher-badge">教师课堂 · 1–4 年级</span><button id="open-bank">题库管理</button><button id="open-help">使用帮助</button><button id="fullscreen" class="icon-button" aria-label="全屏显示">⛶</button></nav></header>
@@ -120,7 +121,7 @@ $('#help-dialog').insertAdjacentHTML('beforeend', '<p>句子小火车：点击�
 const allDefaults = [...DEFAULT_QUESTIONS, ...TEXTBOOK_QUESTIONS, ...PARADISE_QUESTIONS, ...ZHONGWEN_QUESTIONS];
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>情景探索：按教材、册数、课次选择。中文（暨南大学版）第一册第3课可跟猫咪读线索、找钥匙、逃出密室。第五册第9课可探索《古诗二首》。汉语乐园 2A 第2课可跟豆豆猜城市、登泰山、游长江，再到北京认地标。汉语乐园 2A 第3课可看钟面，跟豆豆说时间和三餐。</p>');
 $('.teacher-badge').textContent = '汉语乐园 · 1A–3B';
-$('.lesson-toolbar').insertAdjacentHTML('afterbegin', `<label class="curriculum-field">题库<select id="bank-source" aria-label="题库来源"><option value="paradise">汉语乐园（1A–3B）</option><option value="textbook">中文乐园（新版）</option><option value="zhongwen">${ZHONGWEN_NAME}</option><option value="personal">个人 / 通用题库</option></select></label><label class="curriculum-field textbook-field"><span id="stage-label">阶段</span><select id="stage" aria-label="学习阶段">${STAGES.map(s=>`<option>${s}</option>`).join('')}</select></label><label class="curriculum-field textbook-field">范围<select id="scope" aria-label="练习范围"><option value="stage">整个阶段</option><option value="lesson">本课</option><option value="cumulative">截至本课累计</option></select></label><label class="curriculum-field textbook-field">课次<select id="lesson" aria-label="选择课次"></select></label>`);
+$('.lesson-toolbar').insertAdjacentHTML('afterbegin', `<label class="curriculum-field">题库<select id="bank-source" aria-label="题库来源">${bankSourceOptions}</select></label><label class="curriculum-field textbook-field"><span id="stage-label">阶段</span><select id="stage" aria-label="学习阶段">${STAGES.map(s=>`<option>${s}</option>`).join('')}</select></label><label class="curriculum-field textbook-field">范围<select id="scope" aria-label="练习范围"><option value="stage">整个阶段</option><option value="lesson">本课</option><option value="cumulative">截至本课累计</option></select></label><label class="curriculum-field textbook-field">课次<select id="lesson" aria-label="选择课次"></select></label>`);
 $('.lesson-toolbar').insertAdjacentHTML('afterend', '<p id="curriculum-note" class="curriculum-note"></p><div id="textbook-notice" class="notice" hidden><span></span><button id="add-textbook">补充教材题库</button></div>');
 $('#textbook-notice').insertAdjacentHTML('afterend', '<details id="zhongwen-vocabulary" class="zhongwen-vocabulary" hidden><summary>教材生字与词语</summary><p class="muted">按教材栏目和原顺序列出。组词工坊使用完整词表中的2–8字词语与短语；单字在识字翻翻乐练习。</p><div id="zhongwen-vocabulary-content"></div></details>');
 document.body.insertAdjacentHTML('beforeend', '<dialog id="paradise-vocabulary-dialog" class="textbook-vocabulary-dialog" aria-labelledby="paradise-vocabulary-title"><div class="dialog-heading"><h2 id="paradise-vocabulary-title">汉语乐园教材词语</h2><button id="close-paradise-vocabulary" class="icon-button" aria-label="关闭教材词语">×</button></div><p class="muted">1A、1B按课本New Words词表收录，另标出正文核心复习词。辅助例词不混入教材词库；单字保留供识字翻牌，2–8字教材词语进入组词工坊。</p><div id="paradise-vocabulary-content"></div></dialog>');
@@ -1153,6 +1154,12 @@ for (const [id, key] of [['bank-source','source'],['stage','stage'],['scope','sc
   $(`#${id}`).onchange = event => {
     if (!homeMode&&!mayRestart()) { syncSelection(); return; }
     if(!homeMode)journey.pause();
+    if(key==='source'&&event.target.value==='yct'){
+      const destination=new URL('./yct.html',location.href);
+      destination.searchParams.set('course',new URLSearchParams({...selection,grade}).toString());
+      location.assign(destination);
+      return;
+    }
     selection = {...selection, [key]:key === 'lesson' ? Number(event.target.value) : event.target.value};
     if (key === 'source') {
       selection.stage = (homeMode||gameMode==='explore'?explorationStages:stagesForTextbook)(textbookForSource(selection.source))[0];

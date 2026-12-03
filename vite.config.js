@@ -18,6 +18,7 @@ export default defineConfig({
         birthdayCalendar: fileURLToPath(new URL('./birthday-calendar.html', import.meta.url)),
         rivers: fileURLToPath(new URL('./rivers.html', import.meta.url)),
         room: fileURLToPath(new URL('./room.html', import.meta.url)),
+        yct: fileURLToPath(new URL('./yct.html', import.meta.url)),
       },
       output: {
         manualChunks(id) {
