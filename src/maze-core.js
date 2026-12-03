@@ -61,7 +61,7 @@ function lessonGrid(key,variant,random,previous){
 function freeze(state){for(const key of ['words','cells','grid','visited','trail','usedTraps'])Object.freeze(state[key]);return Object.freeze(state);}
 export function createMazeState({words=[],random=Math.random,layoutKey='',layoutVariant=0,previousGrid=null}={}){
   if(!Array.isArray(words)||!words.length||typeof random!=='function')throw new TypeError('Choose lesson characters');
-  const ids=new Set(),terms=new Set(),snapshot=words.map(word=>{const id=clean(word?.id),text=clean(word?.word);if(!id||ids.has(id)||terms.has(text)||!/^\p{Script=Han}{1,4}$/u.test(text))throw new TypeError('Distinct lesson characters required');ids.add(id);terms.add(text);return Object.freeze({id,word:text,pinyin:clean(word.pinyin)});});
+  const ids=new Set(),terms=new Set(),snapshot=words.map(word=>{const id=clean(word?.id),text=clean(word?.word),english=clean(word?.english);if(!id||ids.has(id)||terms.has(text)||!/^\p{Script=Han}{1,4}$/u.test(text))throw new TypeError('Distinct lesson characters required');ids.add(id);terms.add(text);return Object.freeze({id,word:text,pinyin:clean(word.pinyin),...(english?{english}:{})});});
   const grid=layoutKey?lessonGrid(String(layoutKey),layoutVariant,random,previousGrid):generate(random),offset=sample(random,snapshot.length);let index=0;
   const cells=grid.map(open=>open?snapshot[(offset+index++)%snapshot.length]:null);
   const exitRoute=routeToExit(grid);

@@ -6,7 +6,7 @@ export function createMoleState({words=[],teamNames=['向日葵组','小树苗�
   const seen=new Set();
   const snapshot=words.flatMap(w=>{
     if(!w?.id||!w.word||seen.has(w.word))return [];
-    seen.add(w.word);return [{id:w.id,word:w.word,pinyin:w.pinyin??''}];
+    seen.add(w.word);return [{id:w.id,word:w.word,pinyin:w.pinyin??'',...(w.english?{english:w.english}:{})}];
   });
   for(let i=snapshot.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[snapshot[i],snapshot[j]]=[snapshot[j],snapshot[i]];}
   snapshot.splice(9);

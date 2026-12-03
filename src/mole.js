@@ -13,7 +13,7 @@ export function createMoleView(host,dispatch){
     const grid=make('div',undefined,'mole-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','九个地鼠洞');
     for(let slot=0;slot<9;slot++){
       const b=make('button',undefined,'mole-slot');b.type='button';b.dataset.moleSlot=slot;
-      b.innerHTML=`<span class="mole-hole" aria-hidden="true"></span><span class="mole-clip"><span class="mole-body">${moleArt}</span></span><span class="mole-plaque"><strong class="mole-word"></strong><small class="mole-pinyin"></small></span><span class="mole-hammer">${hammerArt}</span><span class="mole-burst" aria-hidden="true">✦</span>`;
+      b.innerHTML=`<span class="mole-hole" aria-hidden="true"></span><span class="mole-clip"><span class="mole-body">${moleArt}</span></span><span class="mole-plaque"><strong class="mole-word"></strong><small class="mole-pinyin"></small><small class="game-word-english" lang="en" hidden></small></span><span class="mole-hammer">${hammerArt}</span><span class="mole-burst" aria-hidden="true">✦</span>`;
       b.onclick=()=>dispatch('hit',{slot,wordId:b.dataset.moleId});buttons.push(b);grid.append(b);
     }
     const status=make('p',undefined,'mole-status');status.id='mole-status';status.setAttribute('role','status');
@@ -36,10 +36,11 @@ export function createMoleView(host,dispatch){
       if(document.activeElement===b&&(hole?.status==='hit'||!hole||b.dataset.moleId!==hole.id))focusSlot=slot;
       b.dataset.status=hole?.status??'empty';b.dataset.moleId=hole?.id??'';b.dataset.moleWord=word?.word??'';
       b.disabled=hole?.status!=='up';
-      b.setAttribute('aria-label',word?`读对了，敲下${word.word}`:'这个洞已经读完');
+      b.setAttribute('aria-label',word?`读对了，敲下${word.word}${model.showEnglish&&word.english?`，${word.english}`:''}`:'这个洞已经读完');
       b.querySelector('.mole-word').textContent=word?.word??'';
       b.style.setProperty('--word-size',`${word&&[...word.word].length>6?20:word&&[...word.word].length>3?26:34}px`);
       const pinyin=b.querySelector('.mole-pinyin');pinyin.textContent=word?.pinyin??'';pinyin.hidden=!model.showPinyin||!word?.pinyin;
+      const english=b.querySelector('.game-word-english');english.textContent=word?.english??'';english.hidden=!model.showEnglish||!word?.english;
       if(hole?.status==='hit'&&!timers.has(slot)){
         const id=hole.id;timers.set(slot,setTimeout(()=>{timers.delete(slot);dispatch('settle',{slot,wordId:id});},620));
       }

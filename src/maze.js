@@ -1,6 +1,6 @@
 import {createMazeScene} from './maze-scene.js';
 import {mazeEncounters} from './maze-core.js';
-import {withEnglishInstruction} from './english-instructions.js';
+import {appendEnglishMeaning,withEnglishInstruction} from './english-instructions.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const instruction=(tag,text,english,cls)=>withEnglishInstruction(el(tag,text,cls),english);
 const button=(id,text,english,primary=false)=>{const b=instruction('button',text,english,primary?'primary':'');b.id=id;return b;};
@@ -18,11 +18,11 @@ export function createMazeView(host,dispatch){
   function adjacent(a,b){return Math.abs(Math.floor(a/9)-Math.floor(b/9))+Math.abs(a%9-b%9)===1;}
   function prepare(){
     host.append(instruction('h3','观察路线，认字出发','Look, read and explore.'),el('p',model.pool.label,'maze-course'));
-    const intro=el('div',undefined,'maze-intro');intro.append(el('div','🧭','maze-compass'),instruction('p','先观察通道和岔路。选相邻的格子，读对汉字后前进。','Choose a square next to you. Read its character to move.'));
+    const intro=el('div',undefined,'maze-intro');intro.append(el('div','🧭','maze-compass'),instruction('p',model.vocabulary?'选相邻的格子，读对字词后前进。':'先观察通道和岔路。选相邻的格子，读对汉字后前进。',model.vocabulary?'Choose a square next to you. Read its word to move.':'Choose a square next to you. Read its character to move.'));
     const rules=el('ul',undefined,'maze-encounter-rules');
     for(const effect of Object.values(mazeEncounters))rules.append(instruction('li',`${effect.icon} ${effect.name} ${effect.text}`,effect.english));
     intro.append(rules,instruction('p','机关藏在格子里，每个只触发一次。','Hidden surprises only happen once each.'));
-    const chips=el('div',undefined,'maze-word-chips');for(const word of model.pool.words.slice(0,30))chips.append(el('span',word.word));intro.append(chips);
+    const chips=el('div',undefined,'maze-word-chips');for(const word of model.pool.words.slice(0,30)){const chip=el('span',word.word);if(model.showEnglish)appendEnglishMeaning(chip,word,true);chips.append(chip);}intro.append(chips);
     if(!model.pool.words.length)intro.append(instruction('p','当前范围没有可用生字，请换课或打开题库管理。','Choose another lesson or add characters in the question bank.','maze-empty'));
     const start=button('maze-start','观察好了，开始迷宫','Start the maze',true);start.disabled=!model.pool.words.length;intro.append(start);host.append(intro);
   }
@@ -33,7 +33,9 @@ export function createMazeView(host,dispatch){
       const index=row*9+col,cell=el('div',undefined,`maze-cell${state.grid[index]?'':' maze-wall'}`);cell.setAttribute('role','gridcell');
       if(state.grid[index]){
         const b=el('button');b.dataset.mazeCell=index;b.disabled=state.phase==='complete'||!adjacent(state.position,index);b.setAttribute('aria-label',`${index===state.start?'起点，':index===state.goal?'出口，':''}第${row+1}行第${col+1}列，${state.cells[index].word}`);
-        b.append(el('strong',state.cells[index].word));
+        const word=state.cells[index].word;
+        if(word.length>1)b.dataset.wordLength=word.length;
+        b.append(el('strong',word));
         if(index===state.position){
           b.setAttribute('aria-current','location');b.classList.add('is-current');
         }
@@ -53,8 +55,12 @@ export function createMazeView(host,dispatch){
         const icon=el('span',effect.icon,'maze-encounter-icon');icon.setAttribute('aria-hidden','true');
         prompt.append(icon,instruction('strong',`${effect.name}！${effect.text}`,effect.english,'maze-encounter-result'));
       }else{
-        prompt.append(word?instruction('span','请大声读出这个字','Read this character aloud.','maze-kicker'):instruction('span','先观察，再选择相邻格','Look, then choose a square next to you.','maze-kicker'));
-        if(word){const han=el('strong',word.word);han.id='maze-read-word';prompt.append(han);if(model.showPinyin&&word.pinyin)prompt.append(el('small',word.pinyin,'maze-read-pinyin'));}else prompt.append(instruction('p','只走上下左右一格。走到死路，可以退回来。','Move one square up, down, left or right. Turn back at a dead end.'));
+        prompt.append(word?instruction('span',model.vocabulary?'请大声读出字词':'请大声读出这个字',model.vocabulary?'Read this word aloud.':'Read this character aloud.','maze-kicker'):instruction('span','先观察，再选择相邻格','Look, then choose a square next to you.','maze-kicker'));
+        if(word){
+          const han=el('strong',word.word);han.id='maze-read-word';han.dataset.wordLength=word.word.length;prompt.append(han);
+          if(model.showPinyin&&word.pinyin)prompt.append(el('small',word.pinyin,'maze-read-pinyin'));
+          appendEnglishMeaning(prompt,word,model.showEnglish);
+        }else prompt.append(instruction('p','只走上下左右一格。走到死路，可以退回来。','Move one square up, down, left or right. Turn back at a dead end.'));
       }
       desk.append(prompt);
       const confirm=button('maze-confirm','读对了，前进一步','Correct! Move one step.',true),cancel=button('maze-cancel','先不走，重新选','Choose again');confirm.disabled=cancel.disabled=state.pendingIndex===null;desk.append(confirm,cancel);

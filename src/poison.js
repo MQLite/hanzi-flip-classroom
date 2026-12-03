@@ -1,7 +1,7 @@
 import {createPoisonAudio} from './poison-sound.js';
 import {createPoisonWitch} from './poison-witch.js';
 import {createAntidoteBottle,createRescuedChild} from './poison-rescue-art.js';
-import {withEnglishInstruction} from './english-instructions.js';
+import {appendEnglishMeaning,withEnglishInstruction} from './english-instructions.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const characterOptions = {boy:{label:'男孩',english:'Boy'},girl:{label:'女孩',english:'Girl'}};
 const actionEnglish = {
@@ -17,12 +17,14 @@ const actionEnglish = {
   'poison-restart-challenge': 'Play again',
   'poison-change-lesson': 'Choose another lesson',
 };
-function term(word,pinyin){
+function term(word,pinyin,english){
   const box=el('span',undefined,'poison-word'),han=el('strong',word.word,'poison-term');
   const length=[...word.word].length;
   han.style.setProperty('--poison-length',String(length));
   han.style.setProperty('--poison-size',`${length<=2?32:length<=4?27:length<=8?21:17}px`);box.append(han);
-  if(pinyin&&word.pinyin)box.append(el('small',word.pinyin,'poison-pinyin'));return box;
+  if(pinyin&&word.pinyin)box.append(el('small',word.pinyin,'poison-pinyin'));
+  appendEnglishMeaning(box,word,english);
+  return box;
 }
 export function createPoisonView(host,dispatch){
   let model={},key=null,cardNodes=[],controller=new AbortController(),active=false,rescueCharacter='boy';const audio=createPoisonAudio();
@@ -44,7 +46,7 @@ export function createPoisonView(host,dispatch){
     host.append(heading('选本课字词',null,{titleEnglish:'Choose lesson cards'}));
     const layout=el('div',undefined,'poison-prep-layout'),left=el('section'),choices=el('div',undefined,'poison-choices');
     choices.setAttribute('role','group');choices.setAttribute('aria-label','选择字词卡');
-    for(const word of model.pool.words){const b=el('button');b.dataset.poisonChoice=word.id;b.setAttribute('aria-pressed',String(model.selectedIds.includes(word.id)));b.append(term(word,model.showPinyin));choices.append(b);}
+    for(const word of model.pool.words){const b=el('button');b.dataset.poisonChoice=word.id;b.setAttribute('aria-pressed',String(model.selectedIds.includes(word.id)));b.append(term(word,model.showPinyin,model.showEnglish));choices.append(b);}
     left.append(el('p',model.pool.label,'poison-course'),choices);
     if(!model.pool.words.length)left.append(el('p','暂无字词，请换课。','poison-empty'));
     const side=el('aside',undefined,'poison-guide');
@@ -88,7 +90,7 @@ export function createPoisonView(host,dispatch){
       ? heading('选一张毒药卡',null,{titleEnglish:'Pick one poison card'})
       : heading('读一读','先读，再点卡。',{copyEnglish:'Read aloud, then tap the card.'}));
     const grid=el('div',undefined,'poison-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label',hiding?'秘密选择毒药卡':'本轮字词卡');
-    for(const word of state.words){const b=el('button',undefined,'poison-card');b.dataset.poisonCard=word.id;b.append(term(word,model.showPinyin));const status=el('span','','poison-card-status');b.append(status);cardNodes.push({b,status,word});grid.append(b);}host.append(grid);
+    for(const word of state.words){const b=el('button',undefined,'poison-card');b.dataset.poisonCard=word.id;b.append(term(word,model.showPinyin,model.showEnglish));const status=el('span','','poison-card-status');b.append(status);cardNodes.push({b,status,word});grid.append(b);}host.append(grid);
     const controls=el('div',undefined,'poison-controls');
     if(hiding)controls.append(button('poison-seal','藏好了','primary'));
     if(state.phase==='complete'){
@@ -143,6 +145,7 @@ export function createPoisonView(host,dispatch){
       status.textContent=secret?'已选':result?'已读':'';
       status.hidden=!status.textContent;
       const p=b.querySelector('.poison-pinyin');if(p)p.hidden=!model.showPinyin;
+      const english=b.querySelector('.game-word-english');if(english)english.hidden=!model.showEnglish;
     }
     const seal=host.querySelector('#poison-seal');if(seal)seal.disabled=state.poisonIds.length!==state.poisonCount;
     const feedback=host.querySelector('#poison-feedback');

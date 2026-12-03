@@ -120,7 +120,8 @@ export function createMazeScene(host,board,{onBusyChange=()=>{},instructionHost,
       const w=Math.abs(horizontal.x-point.x)*width/2,h=Math.abs(vertical.y-point.y)*height/2;
       Object.assign(button.style,{position:'absolute',left:`${(point.x+1)*width/2}px`,top:`${(1-point.y)*height/2}px`,width:`${w}px`,height:`${h}px`,transform:'translate(-50%,-50%)'});
       const label=button.querySelector('strong'),length=Math.max(1,Array.from(label.textContent).length);
-      label.style.fontSize=`${Math.max(12,Math.min(64,(w-4)/length,h-3))}px`;
+      const size=length===4?Math.min((w-4)/2,(h-3)/2.2):Math.min((w-4)/length,h-3);
+      label.style.fontSize=`${Math.max(12,Math.min(64,size))}px`;
     }
     if(flat){
       const cells=board.querySelectorAll('.maze-cell');

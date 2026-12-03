@@ -63,6 +63,7 @@ import {createPuzzleState,selectPuzzlePart,removePuzzlePart,checkPuzzle,nextPuzz
 import {createHandwritingState,submitHandwritingStroke,undoHandwritingStroke,rewriteHandwritingCharacter,navigateHandwriting} from './handwriting-core.js';
 import {mountPrizeRecord} from './prize-record.js';
 import {bankSourceOptions} from './question-bank-sources.js';
+import {getYctListeningPool,YCT_GAMES,YCT_LISTENING_GROUPS} from './yct-listening.js';
 
 const app = document.querySelector("#app");
 app.innerHTML = `<header class="site-header"><a class="brand" href="./" aria-label="汉字奇遇岛首页"><span class="brand-mark">字<span></span></span><div><h1>汉字奇遇岛</h1><p>每一个汉字，都是一次小小的发现。</p></div></a><nav aria-label="教师工具"><span class="teacher-badge">教师课堂 · 1–4 年级</span><button id="open-bank">题库管理</button><button id="open-help">使用帮助</button><button id="fullscreen" class="icon-button" aria-label="全屏显示">⛶</button></nav></header>
@@ -90,7 +91,9 @@ $('.play-area').insertAdjacentHTML('beforeend','<div id="hanzi-maze" hidden></di
 $('.play-area').insertAdjacentHTML('beforeend',`
   <div id="reading-pinyin-dock" class="reading-pinyin-dock" hidden>
     <label class="switch-label" hidden><input type="checkbox" id="english-instructions"><span class="switch"></span>英文指令</label>
+    <label class="switch-label" hidden><input type="checkbox" id="english-words"><span class="switch"></span>英语词义</label>
   </div>`);
+$('.lesson-toolbar').insertAdjacentHTML('beforeend','<a id="yct-practice-back" class="text-button" href="./yct.html" hidden>YCT 听力词语</a>');
 const optionalPinyinModes=new Set(['building','maze','poison']);
 function englishInstructionHost(){
   if(gameMode==='building')return $('#hanzi-building');
@@ -99,6 +102,13 @@ function englishInstructionHost(){
   return null;
 }
 const englishInstructionToggle=$('#english-instructions');
+const englishWordToggle=$('#english-words');
+const englishWordModes=new Set();
+englishWordToggle.onchange=()=>{
+  if(englishWordToggle.checked)englishWordModes.add(gameMode);
+  else englishWordModes.delete(gameMode);
+  render();
+};
 englishInstructionToggle.onchange=()=>{
   const host=englishInstructionHost();
   if(!host)return;
@@ -106,11 +116,14 @@ englishInstructionToggle.onchange=()=>{
   syncEnglishInstructions(host);
 };
 function syncReadingHintControls(){
-  const local=optionalPinyinModes.has(gameMode),dock=$('#reading-pinyin-dock'),label=$('#pinyin').closest('label'),parent=local?dock:$('.lesson-toolbar');dock.hidden=!local;
+  const yct=selection.source==='yct';
+  const local=yct||optionalPinyinModes.has(gameMode),dock=$('#reading-pinyin-dock'),label=$('#pinyin').closest('label'),parent=local?dock:$('.lesson-toolbar');dock.hidden=!local;
   if(label.parentElement!==parent){if(local)parent.append(label);else $('#restart').before(label);}
   const englishHost=englishInstructionHost();
   englishInstructionToggle.closest('label').hidden=!englishHost;
   englishInstructionToggle.checked=Boolean(englishHost?.classList.contains('show-english-instructions'));
+  englishWordToggle.closest('label').hidden=!yct;
+  englishWordToggle.checked=yct&&englishWordModes.has(gameMode);
 }
 $('.classroom').insertAdjacentHTML('afterend','<section id="exploration-catalog" aria-label="本课情景探索" hidden></section>');
 $('#scene').insertAdjacentHTML('afterend', '<div id="workshop" hidden></div><div id="sentence-train" hidden></div><div id="sudoku" hidden></div><div id="mole" hidden></div>');
@@ -121,7 +134,7 @@ $('#help-dialog').insertAdjacentHTML('beforeend', '<p>句子小火车：点击�
 const allDefaults = [...DEFAULT_QUESTIONS, ...TEXTBOOK_QUESTIONS, ...PARADISE_QUESTIONS, ...ZHONGWEN_QUESTIONS];
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>情景探索：按教材、册数、课次选择。中文（暨南大学版）第一册第3课可跟猫咪读线索、找钥匙、逃出密室。第五册第9课可探索《古诗二首》。汉语乐园 2A 第2课可跟豆豆猜城市、登泰山、游长江，再到北京认地标。汉语乐园 2A 第3课可看钟面，跟豆豆说时间和三餐。</p>');
 $('.teacher-badge').textContent = '汉语乐园 · 1A–3B';
-$('.lesson-toolbar').insertAdjacentHTML('afterbegin', `<label class="curriculum-field">题库<select id="bank-source" aria-label="题库来源">${bankSourceOptions}</select></label><label class="curriculum-field textbook-field"><span id="stage-label">阶段</span><select id="stage" aria-label="学习阶段">${STAGES.map(s=>`<option>${s}</option>`).join('')}</select></label><label class="curriculum-field textbook-field">范围<select id="scope" aria-label="练习范围"><option value="stage">整个阶段</option><option value="lesson">本课</option><option value="cumulative">截至本课累计</option></select></label><label class="curriculum-field textbook-field">课次<select id="lesson" aria-label="选择课次"></select></label>`);
+$('.lesson-toolbar').insertAdjacentHTML('afterbegin', `<label class="curriculum-field">题库<select id="bank-source" aria-label="题库来源">${bankSourceOptions}</select></label><label class="curriculum-field textbook-field"><span id="stage-label">阶段</span><select id="stage" aria-label="学习阶段">${STAGES.map(s=>`<option>${s}</option>`).join('')}</select></label><label class="curriculum-field textbook-field">范围<select id="scope" aria-label="练习范围"><option value="stage">整个阶段</option><option value="lesson">本课</option><option value="cumulative">截至本课累计</option></select></label><label class="curriculum-field textbook-field"><span id="lesson-label">课次</span><select id="lesson" aria-label="选择课次"></select></label>`);
 $('.lesson-toolbar').insertAdjacentHTML('afterend', '<p id="curriculum-note" class="curriculum-note"></p><div id="textbook-notice" class="notice" hidden><span></span><button id="add-textbook">补充教材题库</button></div>');
 $('#textbook-notice').insertAdjacentHTML('afterend', '<details id="zhongwen-vocabulary" class="zhongwen-vocabulary" hidden><summary>教材生字与词语</summary><p class="muted">按教材栏目和原顺序列出。组词工坊使用完整词表中的2–8字词语与短语；单字在识字翻翻乐练习。</p><div id="zhongwen-vocabulary-content"></div></details>');
 document.body.insertAdjacentHTML('beforeend', '<dialog id="paradise-vocabulary-dialog" class="textbook-vocabulary-dialog" aria-labelledby="paradise-vocabulary-title"><div class="dialog-heading"><h2 id="paradise-vocabulary-title">汉语乐园教材词语</h2><button id="close-paradise-vocabulary" class="icon-button" aria-label="关闭教材词语">×</button></div><p class="muted">1A、1B按课本New Words词表收录，另标出正文核心复习词。辅助例词不混入教材词库；单字保留供识字翻牌，2–8字教材词语进入组词工坊。</p><div id="paradise-vocabulary-content"></div></dialog>');
@@ -197,6 +210,10 @@ function prepareConstruction(){
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字拼图：每题先读拼音，再选带编号的部件。同一部件可以多选，拼对后点“下一字”。独体字不强拆，尚不确定的分拆不出题。展开“本课新部件”可看英文介绍。笔画很忙：学生说名称，老师选笔听读音，再拖到大田字格的白色字影位置；也可选笔后点位置，或用键盘聚焦字影后回车。两种练习共用“笔顺提示”开关，上新课时可看编号和箭头，复习时可关闭。按规范笔顺逐笔完成，支持撤回和关闭读音；触屏描写写完一字会全屏显示描写参考分，关闭后继续；课末可进入基础笔画复习与预习。切换游戏保留本页进度，刷新重置。两个游戏使用当前课次，不改变个人题库。</p>');
 function prepareMaze(){
   if(selection.source!=='personal')selection={...selection,scope:'lesson'};
+  if(selection.source==='yct'){
+    mazePool=getYctListeningPool(selection.lesson,'maze');mazeState=null;
+    return;
+  }
   const pool=getMolePool({...selection,grade,type:'characters'},bank.questions);
   mazePool={...pool,words:pool.words.map(word=>({...word,id:word.id.replace('mole/','maze/')}))};mazeState=null;
 }
@@ -211,7 +228,7 @@ $('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字建筑师：每课可
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>女巫的毒药分三轮，每轮小女巫秘密选一张毒药卡。学生先读本轮字词，老师再点卡。点中毒药立即变身，可以读句子解救，也可以跳过。三轮通关后放烟花。离开藏毒画面时，秘密选择会自动遮挡。</p>');
 function preparePoison(){
   if(selection.source!=='personal')selection={...selection,scope:'lesson'};
-  poisonPool=getPoisonChallengePool({...selection,grade},bank.questions);
+  poisonPool=selection.source==='yct'?getYctListeningPool(selection.lesson,'poison'):getPoisonChallengePool({...selection,grade},bank.questions);
   poisonAntidoteId=poisonPool.sentences[0]?.id??'';
   poisonSelectedIds=poisonPool.words.slice(0,poisonPool.defaultSelectionLimit??12).map(word=>word.id);
   poisonState=null;poisonWon=false;
@@ -221,7 +238,7 @@ $('#help-dialog').insertAdjacentHTML('beforeend','<p>打地鼠：使用当前课
 function prepareMole(){
   moleView.cancelAnimations();
   if(selection.source!=='personal')selection={...selection,scope:'lesson'};
-  molePool=getMolePool({...selection,grade,type:moleType},bank.questions);
+  molePool=selection.source==='yct'?getYctListeningPool(selection.lesson,'mole'):getMolePool({...selection,grade,type:moleType},bank.questions);
   moleState=createMoleState({words:molePool.words,teamNames});
 }
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字数独：选本课9个不同词，先从9×9棋盘拖出任一种形式，或点棋盘再点右侧整理，系统补全汉字、拼音及合适配图。集齐9词后，从右侧拖入空格，或先点词卡再点空格。每行、每列、每个3×3宫各有9词，简单关每处留1–2空。原有线索始终保留，词卡可重复使用。每格只得1星，撤回和重填不重复得分。方向键移动棋盘焦点，回车选择，Delete清空选中格。四个游戏独立保留本页进度，刷新重置。</p>');
@@ -261,6 +278,7 @@ function syncSelection() {
   $('#bank-source').value = selection.source;
   const textbook = textbookForSource(selection.source);
   const zhongwen = selection.source === 'zhongwen';
+  const yct = selection.source === 'yct';
   const explore=gameMode==='explore',browseAll=homeMode||explore;
   $('#stage').replaceChildren(...(browseAll?explorationStages(textbook):stagesForTextbook(textbook)).map(stage => {
     const option = document.createElement('option');
@@ -273,16 +291,23 @@ function syncSelection() {
   $('#scope option[value="stage"]').textContent = zhongwen ? '全册' : '整个阶段';
   $('#stage').value = selection.stage;
   $('#scope').value = selection.scope;
-  $('#lesson').replaceChildren(...(browseAll?explorationCourses(textbook):coursesForTextbook(textbook)).filter(c=>c.stage===selection.stage).map(c=>{
+  const lessons = yct ? YCT_LISTENING_GROUPS : (browseAll?explorationCourses(textbook):coursesForTextbook(textbook)).filter(c=>c.stage===selection.stage);
+  $('#lesson').replaceChildren(...lessons.map(c=>{
     const option = document.createElement('option');
     option.value = c.lesson;
-    option.textContent = `第${c.lesson}课 ${c.title}`;
+    option.textContent = yct ? c.title : `第${c.lesson}课 ${c.title}`;
     return option;
   }));
   $('#lesson').value = selection.lesson;
+  $('#lesson-label').textContent = yct?'听力分组':'课次';
+  $('#lesson').setAttribute('aria-label', yct?'选择听力分组':'选择课次');
   $('#lesson').disabled = !browseAll && selection.scope === 'stage';
   $('.grade-label').hidden = !homeMode&&explore || selection.source !== 'personal';
   document.querySelectorAll('.textbook-field').forEach(e=>e.hidden=selection.source === 'personal');
+  $('#stage').closest('label').hidden=yct||selection.source==='personal';
+  $('#yct-practice-back').hidden=!yct;
+  $('#mole-content-label').hidden=yct||gameMode!=='mole';
+  for(const {id} of GAME_ORDER)$('#mode-'+id).hidden=yct&&!YCT_GAMES.includes(id);
   if(isConstruction(gameMode)||gameMode==='sudoku'||gameMode==='mole'||gameMode==='poison'||gameMode==='building'||gameMode==='maze'||explore)$('#scope').closest('label').hidden=true;
   $('#curriculum-note').textContent = selection.source !== 'personal'
     ? zhongwen
@@ -312,6 +337,16 @@ function syncSelection() {
     renderZhongwenVocabulary($('#zhongwen-vocabulary-content'), courses);
   }
   refreshTextbookNotice();
+  if(yct){
+    $('#textbook-notice').hidden=true;
+    $('.teacher-badge').textContent='YCT 一级';
+    $('#curriculum-note').textContent='YCT 一级样卷 · 听力词语';
+    const landing = new URL('./yct.html',location.href);
+    const course = new URL(location.href).searchParams.get('course');
+    if(course)landing.searchParams.set('course',course);
+    landing.searchParams.set('lesson',selection.lesson);
+    $('#yct-practice-back').href=landing;
+  }
   if(explore){
     $('#textbook-notice').hidden=true;
     $('#curriculum-note').textContent=zhongwen?`${ZHONGWEN_NAME} · ${ZHONGWEN_BOOK_LABELS[selection.stage]} · 第${selection.lesson}课 · 情景探索`:'按教材与课次选择情景；其他内容将逐步补充。';
@@ -396,6 +431,7 @@ const journey=createIslandJourney({getContext:journeyContext,onConceal:concealPo
  grade=course.grade;switchMode(mode,{...course,scope:'lesson'},true);
  if(independent){const url=new URL(location.href);url.searchParams.delete('journey');url.searchParams.set('mode',mode);history.replaceState(null,'',url);}
 }});
+$('#open-island-map').onclick=()=>selection.source==='yct'?location.assign('./'):journey.open();
 function constructionIntent(intent,value){
   if(!isConstruction(gameMode))return;
   if(gameMode==='strokes'&&intent==='input-mode'){if(['drag','write'].includes(value))strokeInputMode=value;render();return;}
@@ -551,7 +587,7 @@ function switchMode(mode, linkedSelection, journeyTransfer=false) {
   if(gameMode==='mole'){moleView.cancelAnimations();moleState=finishMoleHits(moleState);}
   sudokuView.cancelDrag();
   constructionView.setVisible(false);
-  if(!homeMode&&gameHasBeenShown)modeSnapshots[gameMode]=snapshotMode();
+  if(!homeMode&&gameHasBeenShown&&selection.source!=='yct')modeSnapshots[gameMode]=snapshotMode();
   activeScene()?.setActive(false);
   const carried=linkedSelection&&journeyTransfer,saved=carried?null:modeSnapshots[mode];
   gameMode = mode;
@@ -560,7 +596,7 @@ function switchMode(mode, linkedSelection, journeyTransfer=false) {
   else {
     if(mode==='explore'){
       selection=linkedSelection??(matchingExplorations(selection).length?selection:{source:'zhongwen',stage:'5',scope:'lesson',lesson:9});
-    }else{
+    }else if(selection.source!=='yct'){
       const textbook=textbookForSource(selection.source),stages=stagesForTextbook(textbook);
       if(!stages.includes(selection.stage)){
         const stage=stages[0],lesson=coursesForTextbook(textbook).find(c=>c.stage===stage)?.lesson??1;
@@ -641,10 +677,13 @@ $('#mode-workshop').onclick = () => switchMode('workshop');
 $('#mode-train').onclick = () => switchMode('train');
 $('#mode-sudoku').onclick = () => switchMode('sudoku');
 $('#mode-explore').onclick = () => switchMode('explore');
-$('#mode-mole').onclick = () => switchMode('mole');
-$('#mode-poison').onclick = () => switchMode('poison');
+for(const mode of YCT_GAMES)$('#mode-'+mode).onclick=()=>{
+  if(selection.source!=='yct'){switchMode(mode);return;}
+  if(mode===gameMode)return;
+  switchMode(mode,selection,true);
+  syncYctGameUrl();
+};
 $('#mode-building').onclick = () => switchMode('building');
-$('#mode-maze').onclick = () => switchMode('maze');
 
 function renderWorkshop() {
   if (gameMode !== 'workshop') return;
@@ -889,7 +928,7 @@ function render() {
   if(gameMode==='maze'){
     strokeCleanup?.();strokeCleanup=null;cardStrokeCleanup?.();cardStrokeCleanup=null;cardStrokeKey=null;cardStrokeView=null;$('#card-face').replaceChildren();
     for(const id of ['#extension-toggle','#extension-hint','#extension'])$(id).hidden=true;
-    $('#round-caption').textContent='观察岔路 · 读字前进';mazeView.update({state:mazeState,pool:mazePool,showPinyin});
+    $('#round-caption').textContent='观察岔路 · 读字前进';mazeView.update({state:mazeState,pool:mazePool,showPinyin,showEnglish:englishWordToggle.checked,vocabulary:selection.source==='yct'});
     syncEnglishInstructions($('#hanzi-maze'));
     return;
   }
@@ -905,7 +944,7 @@ function render() {
     strokeCleanup?.();strokeCleanup=null;cardStrokeCleanup?.();cardStrokeCleanup=null;cardStrokeKey=null;cardStrokeView=null;
     $('#card-face').replaceChildren();for(const id of ['#extension-toggle','#extension-hint','#extension'])$(id).hidden=true;
     $('#round-caption').textContent=poisonWon?'':'每轮 1 张毒药卡';
-    poisonView.update({state:poisonState,won:poisonWon,pool:poisonPool,selectedIds:poisonSelectedIds,antidoteId:poisonAntidoteId,soundEnabled:poisonSoundEnabled,showPinyin});
+    poisonView.update({state:poisonState,won:poisonWon,pool:poisonPool,selectedIds:poisonSelectedIds,antidoteId:poisonAntidoteId,soundEnabled:poisonSoundEnabled,showPinyin,showEnglish:englishWordToggle.checked});
     syncEnglishInstructions($('#witch-poison'));
     return;
   }
@@ -915,7 +954,7 @@ function render() {
     $('#mode-label').textContent=molePool.label;$('#progress').textContent=`${moleState.hits.length} / ${moleState.words.length}`;
     $('#round-caption').textContent=`本课 ${moleState.words.length} 个生字与词语`;
     $('footer > span').textContent='学生读对，老师点选挥锤；每个字词只计一次分。';
-    moleView.update({state:moleState,showPinyin,note:molePool.note,type:moleType});return;
+    moleView.update({state:moleState,showPinyin,showEnglish:englishWordToggle.checked,note:molePool.note,type:moleType});return;
   }
   if(gameMode==='sudoku'){
     strokeCleanup?.();strokeCleanup=null;
@@ -1160,6 +1199,7 @@ for (const [id, key] of [['bank-source','source'],['stage','stage'],['scope','sc
       location.assign(destination);
       return;
     }
+    const wasYct = selection.source==='yct';
     selection = {...selection, [key]:key === 'lesson' ? Number(event.target.value) : event.target.value};
     if (key === 'source') {
       selection.stage = (homeMode||gameMode==='explore'?explorationStages:stagesForTextbook)(textbookForSource(selection.source))[0];
@@ -1171,6 +1211,7 @@ for (const [id, key] of [['bank-source','source'],['stage','stage'],['scope','sc
       $('#pinyin').checked = showPinyin;
     }
     syncSelection();
+    if(wasYct)syncYctGameUrl();
     if(homeMode){journey.refresh();return;}
     newRound();
   };
@@ -1281,13 +1322,21 @@ const entryParams=new URLSearchParams(window.location.search);
 const requestedMode=entryParams.get('mode');
 const linkedSelection={source:entryParams.get('source'),stage:entryParams.get('stage'),scope:'lesson',lesson:Number(entryParams.get('lesson'))};
 const linkedGrade=Number(entryParams.get('grade'));
+const yctEntry=linkedSelection.source==='yct'&&linkedSelection.stage==='1'&&YCT_GAMES.includes(requestedMode)&&YCT_LISTENING_GROUPS.some(group=>group.lesson===linkedSelection.lesson);
 const validLinked=['personal','textbook','paradise','zhongwen'].includes(linkedSelection.source)&&(linkedSelection.source==='personal'||explorationCourses(textbookForSource(linkedSelection.source)).some(c=>c.stage===linkedSelection.stage&&c.lesson===linkedSelection.lesson));
 if(validLinked){selection=linkedSelection;if(linkedGrade>=1&&linkedGrade<=4)grade=linkedGrade;}
 function openEntryGame(){
- if(requestedMode==='explore')switchMode('explore',validLinked?linkedSelection:undefined);
+ if(yctEntry)switchMode(requestedMode,linkedSelection,true);
+ else if(requestedMode==='explore')switchMode('explore',validLinked?linkedSelection:undefined);
  else if(GAME_ORDER.some(g=>g.id===requestedMode)){if(validLinked)switchMode(requestedMode,selection,true);else if(requestedMode==='flip')render();else switchMode(requestedMode);}
  else journey.open();
 }
-if(entryParams.has('journey')){if(!journey.restore(entryParams.get('journey')))openEntryGame();}
+function syncYctGameUrl(){
+  const url=new URL(location.href);
+  for(const [key,value] of Object.entries({...selection,mode:gameMode,grade}))url.searchParams.set(key,value);
+  if(selection.source!=='yct')url.searchParams.delete('course');
+  history.replaceState(null,'',url);
+}
+if(!yctEntry&&entryParams.has('journey')){if(!journey.restore(entryParams.get('journey')))openEntryGame();}
 else openEntryGame();
-if(entryParams.get('islandMap')==='1')journey.open();
+if(!yctEntry&&entryParams.get('islandMap')==='1')journey.open();

@@ -13,6 +13,33 @@
 .poison-controls .game-instruction-english{
   text-align:center;
 }
+.game-word-english:not([hidden]){
+  display:block;
+  max-width:100%;
+  color:#446254;
+  font:600 clamp(11px,1.12vw,16px)/1.27 system-ui,sans-serif;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.maze-read-prompt .game-word-english:not([hidden]){
+  font-size:clamp(16px,2vw,26px);
+}
+.maze-cell button[data-word-length="3"] strong,
+.maze-cell button[data-word-length="4"] strong{
+  font-size:clamp(10px,1.7vw,22px);
+}
+.maze-cell button[data-word-length="4"] strong{
+  max-inline-size:2.1em;
+  margin-inline:auto;
+  word-break:break-all;
+}
+#maze-read-word[data-word-length="4"]{
+  font-size:clamp(36px,4vw,60px);
+  white-space:nowrap;
+}
+#yct-practice-back{
+  color:#38584b;
+}
 @media(min-width:1000px){
   .building-mode:has(.builder-round-layout) .reading-pinyin-dock,
   .maze-mode:has(#hanzi-maze[data-phase="play"],#hanzi-maze[data-phase="complete"]) .reading-pinyin-dock{position:absolute;right:12px;bottom:8px;z-index:2;margin:0}

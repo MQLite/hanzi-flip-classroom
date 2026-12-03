@@ -66,7 +66,7 @@ test.describe('touch devices',()=>{
 test.use({hasTouch:true});
 test('mobile words and pinyin fit, tap hits work and empty content never celebrates',async({page})=>{
   await page.setViewportSize({width:390,height:844});await personal(page,[{...questions[0],words:['中华人民共和国','篮球']}]);
-  await page.locator('.switch-label').tap();
+  await page.locator('label:has(#pinyin)').tap();
   await expect(page.getByLabel('拼音提示',{exact:true})).toBeChecked();
   await expect(page.locator('.mole-pinyin').filter({hasText:'qiú'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -79,9 +79,9 @@ test('mobile words and pinyin fit, tap hits work and empty content never celebra
 });
 });
 
-test('sixth mode recovers a supported book after exploration and shows an honest empty state',async({page})=>{
+test('mole preserves the supported fifth book after exploration and shows an honest empty state',async({page})=>{
   await page.goto('/?mode=explore');await page.locator('#mode-mole').click();
-  await expect(page.getByLabel('选择册数',{exact:true})).toHaveValue('1');await expect(up(page)).not.toHaveCount(0);
+  await expect(page.getByLabel('选择册数',{exact:true})).toHaveValue('5');await expect(up(page)).not.toHaveCount(0);
   await page.locator('#mode-explore').click();await expect(page.getByLabel('选择册数',{exact:true})).toHaveValue('5');
   await personal(page,[{...questions[0],words:['球','球']}]);
   await expect(up(page)).toHaveCount(1);

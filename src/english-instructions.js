@@ -3,6 +3,16 @@ export function withEnglishInstruction(element, english) {
   return element;
 }
 
+export function appendEnglishMeaning(element, word, show) {
+  if (!word?.english) return;
+  const meaning = document.createElement('small');
+  meaning.className = 'game-word-english';
+  meaning.lang = 'en';
+  meaning.textContent = word.english;
+  meaning.hidden = !show;
+  element.append(meaning);
+}
+
 export function syncEnglishInstructions(host) {
   const enabled = host.classList.contains('show-english-instructions');
   for (const element of host.querySelectorAll('[data-english-instruction]')) {

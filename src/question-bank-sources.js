@@ -3,7 +3,7 @@ export const QUESTION_BANK_SOURCES = [
   ['textbook','中文乐园（新版）'],
   ['zhongwen','中文（暨南大学版）'],
   ['personal','个人 / 通用题库'],
-  ['yct','YCT 测试'],
+  ['yct','YCT 词语练习'],
 ];
 
 export const bankSourceOptions = QUESTION_BANK_SOURCES.map(([value,label]) =>
