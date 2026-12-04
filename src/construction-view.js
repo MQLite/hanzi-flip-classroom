@@ -77,8 +77,8 @@ export function createConstructionView(root,{onAction,onScoreDismissed,storage})
   }
   function coverage(pool){
     const box=node('div',undefined,'construction-coverage');
-    if(pool.independent.length&&current.mode==='puzzle')box.append(node('p',`独体字或规范中保留为整体的部件：${pool.independent.join('、')}。这些字不强拆，可到“笔画很忙”练习。`));
-    if(pool.excluded.length&&current.mode==='puzzle')box.append(node('p',`这些字暂不出拼图题：${pool.excluded.join('、')}。可继续做笔画练习。`));
+    if(current.mode==='puzzle'&&pool.independent.length)box.append(node('p',`独体字或规范中保留为整体的部件：${pool.independent.join('、')}。这些字不强拆，可到“笔画很忙”练习。`));
+    if(current.mode==='puzzle'&&pool.excluded.length)box.append(node('p',`这些字暂不出拼图题：${pool.excluded.join('、')}。可继续做笔画练习。`));
     if(pool.unsupported.length)box.append(node('p',`尚无核定资料：${pool.unsupported.join('、')}。本轮先练习已核定的字。`));
     return box;
   }

@@ -1,5 +1,21 @@
 import {test,expect} from '@playwright/test';
 import {FORM_CATALOG} from '../../src/construction-data.js';
+test('Zhongwen book one lesson five uses the 13 printed new characters in both stroke modes',async({page})=>{
+ await page.goto('/?mode=strokes&source=zhongwen&stage=1&lesson=5');
+ const expected=[...'风云雨电山石田禾金木水火土'];
+ const previous=page.getByRole('button',{name:'← 上一字',exact:true});
+ const next=page.getByRole('button',{name:'下一字 →',exact:true});
+ for(const mode of ['触屏描写','拖动笔画']){
+  await page.getByRole('button',{name:mode,exact:true}).click();
+  await expect(previous).toBeDisabled();
+  for(const [index,character] of expected.entries()){
+   await expect(page.getByRole('heading',{name:'写一写：'+character,exact:true})).toBeVisible();
+   await expect(page.locator('.stroke-progress')).toContainText('本课完成 0 / 13 字');
+   if(index<expected.length-1)await next.click();
+  }
+  await expect(next).toBeDisabled();
+ }
+});
 test('site: navigation order, direct links, mode snapshots and unchanged stored bank',async({page})=>{
  await page.goto('/?mode=puzzle');await expect(page.locator('#mode-puzzle')).toHaveAttribute('aria-pressed','true');
  expect(await page.locator('.game-modes button').allTextContents()).toEqual(['识字翻翻乐','打地鼠','汉字迷宫','汉字拼图','笔画很忙','组词小工坊','女巫的毒药','汉字建筑师','汉字数独','句子小火车','情景探索']);

@@ -203,9 +203,15 @@ let strokeInputMode = 'write';
 const isConstruction=mode=>mode==='puzzle'||mode==='strokes';
 function prepareConstruction(){
   if(selection.source!=='personal')selection={...selection,scope:'lesson'};
-  constructionPool=getConstructionPool(selection,bank.questions,grade);
-  if(gameMode==='puzzle')puzzleState=createPuzzleState(constructionPool.puzzles,constructionPool.characters);
-  else {strokeState=createStrokeState(constructionPool.characters);handwritingState=createHandwritingState(constructionPool.characters);}
+  const pool=getConstructionPool(selection,bank.questions,grade);
+  if(gameMode==='puzzle'){
+    constructionPool=pool;
+    puzzleState=createPuzzleState(pool.puzzles,pool.characters);
+  }else{
+    constructionPool=pool.strokes;
+    strokeState=createStrokeState(constructionPool.characters);
+    handwritingState=createHandwritingState(constructionPool.characters);
+  }
 }
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字拼图：每题先读拼音，再选带编号的部件。同一部件可以多选，拼对后点“下一字”。独体字不强拆，尚不确定的分拆不出题。展开“本课新部件”可看英文介绍。笔画很忙：学生说名称，老师选笔听读音，再拖到大田字格的白色字影位置；也可选笔后点位置，或用键盘聚焦字影后回车。两种练习共用“笔顺提示”开关，上新课时可看编号和箭头，复习时可关闭。按规范笔顺逐笔完成，支持撤回和关闭读音；触屏描写写完一字会全屏显示描写参考分，关闭后继续；课末可进入基础笔画复习与预习。切换游戏保留本页进度，刷新重置。两个游戏使用当前课次，不改变个人题库。</p>');
 function prepareMaze(){
