@@ -2,6 +2,15 @@ import {test,expect} from '@playwright/test';
 import {mazeRoute,followMazeRoute} from './route.js';
 async function start(page){await page.goto('/?mode=maze');await expect(page.locator('#mode-maze')).toHaveAttribute('aria-pressed','true');await page.locator('#maze-start').click();}
 const current=page=>page.locator('[data-maze-cell][aria-current="location"]');
+test('Zhongwen book one lesson five uses only the printed new characters in the maze',async({page})=>{
+  await page.goto('/?mode=maze&source=zhongwen&stage=1&lesson=5');
+  const expected=[...'风云雨电山石田禾金木水火土'];
+  await expect(page.locator('.maze-word-chips > span')).toHaveText(expected);
+  await page.locator('#maze-start').click();
+  const boardWords=page.locator('[data-maze-cell] > strong');
+  await expect(boardWords.first()).toBeAttached();
+  expect([...new Set(await boardWords.allTextContents())].sort()).toEqual([...expected].sort());
+});
 test('maze choices require reading confirmation, walls and far cells stay blocked',async({page})=>{
   await start(page);await expect(page.locator('.maze-cell')).toHaveCount(81);await expect(current(page)).toHaveAttribute('data-maze-cell','9');await expect(page.locator('[data-maze-cell="71"]')).toBeDisabled();await page.locator('[data-maze-cell="10"]').click();await expect(current(page)).toHaveAttribute('data-maze-cell','9');await expect(page.locator('#maze-read-word')).not.toBeEmpty();await page.locator('#maze-cancel').click();await expect(page.locator('#maze-confirm')).toBeDisabled();
   await page.locator('[data-maze-cell="10"]').click();await page.locator('#maze-confirm').click();await expect(current(page)).toHaveAttribute('data-maze-cell','10');await expect(page.locator('#maze-progress')).toContainText('1');

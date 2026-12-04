@@ -220,7 +220,7 @@ function prepareMaze(){
     mazePool=getYctListeningPool(selection.lesson,'maze');mazeState=null;
     return;
   }
-  const pool=getMolePool({...selection,grade,type:'characters'},bank.questions);
+  const pool=getMolePool({...selection,grade,type:'characters',officialLessonCharactersOnly:true},bank.questions);
   mazePool={...pool,words:pool.words.map(word=>({...word,id:word.id.replace('mole/','maze/')}))};mazeState=null;
 }
 $('#help-dialog').insertAdjacentHTML('beforeend','<p>汉字迷宫：每课变换通路，同课“再走一张”也会换路线。先观察立体墙和岔路，再选上下左右相邻的汉字。学生认读，老师点击“读对了，前进一步”，小人才迈步走一格；读错先重读，死路可以退回来。小人抵达出口后跳跃挥手、飞出彩纸庆祝，结束后可在上方换课。可切换平面，减少动态效果时静态显示。汉字来自本课，会重复出现。</p>');
